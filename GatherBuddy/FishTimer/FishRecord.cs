@@ -179,6 +179,13 @@ public partial class FishRecord
     public bool HasSpot
         => _fishingSpot != 0;
 
+    /// <summary>釣場 id（同 <see cref="FishingSpot"/> 的 Id），不查 GameData 字典；挑站位時整表掃描用。</summary>
+    [NotMapped]
+    [IgnoreMember]
+    [JsonIgnore]
+    internal uint FishingSpotId
+        => _fishingSpot;
+
     [NotMapped]
     [IgnoreMember]
     [JsonIgnore]

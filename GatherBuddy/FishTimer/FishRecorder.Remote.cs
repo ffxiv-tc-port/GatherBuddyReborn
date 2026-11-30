@@ -16,16 +16,82 @@ public partial class FishRecorder
     public const string           RemoteFishRecordsFileName = "GatherBuddy.CustomInfo.fish_records.json";
     internal     List<FishRecord> RemoteRecords             = [];
 
-    private readonly Random _random = new();
-    public (Vector3 Position, Angle Rotation)? GetPositionForFishingSpot(FishingSpot spot)
-    {
-        var allValidRecords = RemoteRecords.Union(Records).Where(r => r.FishingSpot == spot && r.PositionDataValid);
-        if (!allValidRecords.Any())
-            return null;
+    /// <summary>一筆可站的釣魚位置；<see cref="FromLocal"/>＝取自本機紀錄（否則是內嵌紀錄）。</summary>
+    public readonly record struct FishStation(Vector3 Position, Angle Rotation, bool FromLocal);
 
-        var random = _random.Next(0, allValidRecords.Count());
-        var selectedRecord = allValidRecords.ElementAt(random);
-        return (selectedRecord.Position, selectedRecord.RotationAngle);
+    private readonly Random            _random   = new();
+    private readonly List<FishStation> _stations = [];
+
+    // 內嵌在前、本機在後，只收有站位的紀錄。重用同一份清單 ⇒ 只在框架執行緒呼叫，結果用完即丟。
+    private List<FishStation> CollectStations(FishingSpot spot)
+    {
+        _stations.Clear();
+        var id = spot.Id;
+        foreach (var r in RemoteRecords)
+        {
+            if (r.FishingSpotId == id && r.PositionDataValid)
+                _stations.Add(new FishStation(r.Position, r.RotationAngle, false));
+        }
+
+        foreach (var r in Records)
+        {
+            if (r.FishingSpotId == id && r.PositionDataValid)
+                _stations.Add(new FishStation(r.Position, r.RotationAngle, true));
+        }
+
+        return _stations;
+    }
+
+    /// <summary>從內嵌與本機紀錄裡均勻隨機挑一筆站位；沒有就回 null。</summary>
+    public FishStation? GetPositionForFishingSpot(FishingSpot spot)
+    {
+        var all = CollectStations(spot);
+        return all.Count == 0 ? null : all[_random.Next(all.Count)];
+    }
+
+    /// <summary>
+    /// 挑離 <paramref name="from"/> 最近、且離每個 <paramref name="excluded"/> 都至少 <paramref name="excludeRadius"/> 米、
+    /// 離 <paramref name="avoid"/> 至少 <paramref name="minDistance"/> 米的站位。
+    /// 沒有夠遠的時改回離 <paramref name="avoid"/> 最遠的那筆（<c>MetMinDistance</c>＝false）；全被排除才回 null。
+    /// </summary>
+    public (FishStation Station, bool MetMinDistance)? GetNearestPositionForFishingSpot(FishingSpot spot, Vector3 from,
+        IReadOnlyList<Vector3> excluded, float excludeRadius, Vector3 avoid, float minDistance)
+    {
+        FishStation? nearest = null, farthest = null;
+        float nearestDist = float.MaxValue, farthestAvoid = -1;
+        foreach (var s in CollectStations(spot))
+        {
+            var skip = false;
+            foreach (var e in excluded)
+            {
+                if (Vector3.Distance(e, s.Position) < excludeRadius)
+                {
+                    skip = true;
+                    break;
+                }
+            }
+
+            if (skip)
+                continue;
+
+            var avoidDist = Vector3.Distance(s.Position, avoid);
+            if (avoidDist > farthestAvoid)
+            {
+                farthestAvoid = avoidDist;
+                farthest      = s;
+            }
+
+            var d = Vector3.Distance(s.Position, from);
+            if (avoidDist >= minDistance && d < nearestDist)
+            {
+                nearestDist = d;
+                nearest     = s;
+            }
+        }
+
+        if (nearest.HasValue)
+            return (nearest.Value, true);
+        return farthest.HasValue ? (farthest.Value, false) : null;
     }
 
     // 刻意不把 RemoteRecords 寫進設定資料夾：這份只讀內嵌資源，不下載也不上傳。

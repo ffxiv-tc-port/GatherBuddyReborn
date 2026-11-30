@@ -59,8 +59,10 @@ namespace GatherBuddy.AutoGather
             ArtisanExporter              =  new Reflection.ArtisanExporter(plugin.AutoGatherListsManager);
             ResumeOffer                  =  new ReloadResumeOffer(this, Dalamud.PluginInterface.ConfigDirectory.FullName);
             Svc.Chat.CheckMessageHandled += OnMessageHandled;
+            Svc.Toasts.QuestToast        += OnQuestToastForFishing;
             //Svc.AddonLifecycle.RegisterListener(AddonEvent.PreFinalize, "Gathering", OnGatheringFinalize);
-            _plugin.FishRecorder.Parser.CaughtFish += OnFishCaught;
+            _plugin.FishRecorder.Parser.CaughtFish   += OnFishCaught;
+            _plugin.FishRecorder.Parser.BeganFishing += OnBeganFishingForStation;
         }
         public Fish? LastCaughtFish { get; private set; }
         public Fish? PreviouslyCaughtFish { get; private set; }
@@ -80,15 +82,16 @@ namespace GatherBuddy.AutoGather
                 if (type is (XivChatType)2243)
                 {
                     var text = message.TextValue;
-                    var id = Svc.Data.GetExcelSheet<LogMessage>()
-                        ?.FirstOrDefault(x => x.Text.ToString() == text).RowId;
+                    var known = TryGetFishLogMessageId(text, out var id);
+                    if (known)
+                        NoteFishWary(id, "聊天");
 
                     LureSuccess = GatherBuddy.GameData.Fishes.Values.FirstOrDefault(f => f.FishData?.Unknown_70_1 == text) != null;
 
                     if (LureSuccess)
                         return;
 
-                    LureSuccess = id is 5565 or 5569;
+                    LureSuccess = known && id is 5565 or 5569;
                 }
             }
             catch (Exception e)
@@ -177,6 +180,7 @@ namespace GatherBuddy.AutoGather
                     _diademQueuingInProgress = false;
                     FarNodesSeenSoFar.Clear();
                     VisitedNodes.Clear();
+                    ResetFishStations();
                 }
                 else
                 {
@@ -426,8 +430,9 @@ namespace GatherBuddy.AutoGather
                 var fish = _fishTargets;
                 if (fish.Count > 0 && Player.Job == Job.FSH)
                 {
-                    if (GatherBuddy.Config.AutoGatherConfig.UseNavigation)
-                        DoFishMovement(fish);
+                    // 魚警戒剛換了站位就不要在原地再拋一竿。
+                    if (GatherBuddy.Config.AutoGatherConfig.UseNavigation && DoFishMovement(fish))
+                        return;
                     DoFishingTasks(fish);
                     return;
                 }
@@ -898,7 +903,8 @@ namespace GatherBuddy.AutoGather
 
         public readonly Dictionary<GatherTarget, (Vector3 Position, Angle Rotation, DateTime Expiration)> FishingSpotData = new();
 
-        private void DoFishMovement(IEnumerable<GatherTarget> next)
+        /// <summary>回 true＝這一輪因魚警戒改派了站位，呼叫端不要再拋竿。</summary>
+        private bool DoFishMovement(IEnumerable<GatherTarget> next)
         {
             var fish = next.First(ne => ne.Fish != null);
 
@@ -908,15 +914,17 @@ namespace GatherBuddy.AutoGather
                 if (!positionData.HasValue)
                 {
                     Communicator.PrintError(
-                        $"No position data for fishing spot {fish.FishingSpot.Name}. Auto-Fishing cannot continue. Please, manually fish at least once at {fish.FishingSpot.Name} so GBR can know its location.");
+                        "No position data for fishing spot ??. Auto-Fishing cannot continue. Please, manually fish at least once at ?? so GBR can know its location."
+                           .Loc(fish.FishingSpot.Name, fish.FishingSpot.Name));
                     AbortAutoGather(reason: "No recorded position for that fishing spot.");
-                    return;
+                    return false;
                 }
 
                 DateTime spotExpiration =
                     DateTime.Now.AddMinutes(GatherBuddy.Config.AutoGatherConfig.MaxFishingSpotMinutes); //TODO: Make this configurable
+                RememberFishStation(positionData.Value);
                 FishingSpotData.Add(fish, (positionData.Value.Position, positionData.Value.Rotation, spotExpiration));
-                return;
+                return false;
             }
 
             if (fishingSpotData.Expiration < DateTime.Now)
@@ -928,21 +936,24 @@ namespace GatherBuddy.AutoGather
                     QueueQuitFishingTasks();
                 }
 
-                return;
+                return false;
             }
 
-            if (Vector3.Distance(fishingSpotData.Position, Player.Position) < 1)
+            if (TryRelocateForWaryFish(fish, fishingSpotData))
+                return true;
+
+            if (AtFishStation(fishingSpotData.Position))
             {
                 if (Dalamud.Conditions[ConditionFlag.Mounted])
                 {
                     EnqueueDismount();
                     // Sneak cannot be cast mounted; wait one round for the dismount instead of fishing right away.
                     if (GatherBuddy.Config.AutoGatherConfig.UseSneakBeforeFishing)
-                        return;
+                        return false;
                 }
 
                 if (ActivateFishingSneak())
-                    return;
+                    return false;
 
                 var playerAngle = new Angle(Player.Rotation);
                 if (playerAngle != fishingSpotData.Rotation)
@@ -950,9 +961,12 @@ namespace GatherBuddy.AutoGather
                 if (LogGate.DebugEnabled)
                     Svc.Log.Debug($"Fishing Spot is valid for {(fishingSpotData.Expiration - DateTime.Now).TotalSeconds} seconds");
 
+                if (!FishStationReady(fish, fishingSpotData))
+                    return false;
+
                 AutoStatus = "Fishing...".Loc();
                 DoFishingTasks(next);
-                return;
+                return false;
             }
 
             if (CurrentDestination != fishingSpotData.Position)
@@ -966,6 +980,8 @@ namespace GatherBuddy.AutoGather
 
                 MoveToFishingSpot(fishingSpotData.Position, fishingSpotData.Rotation);
             }
+
+            return false;
         }
 
         // Environment.TickCount64 before which Sneak is not retried, so a cast the game keeps refusing never stalls fishing.
@@ -1561,6 +1577,9 @@ namespace GatherBuddy.AutoGather
             _advancedUnstuck.Dispose();
             _activeItemList.Dispose();
             Svc.Chat.CheckMessageHandled -= OnMessageHandled;
+            Svc.Toasts.QuestToast        -= OnQuestToastForFishing;
+            _plugin.FishRecorder.Parser.CaughtFish   -= OnFishCaught;
+            _plugin.FishRecorder.Parser.BeganFishing -= OnBeganFishingForStation;
             AddonPressGuard.ForceTeardown();
             //Svc.AddonLifecycle.UnregisterListener(AddonEvent.PreFinalize, "Gathering", OnGatheringFinalize);
             // Dispose 本身不改 _enabled，這裡讀到的就是卸載前的狀態。
