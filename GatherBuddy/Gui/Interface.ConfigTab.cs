@@ -192,6 +192,22 @@ public partial class Interface
                 "The command used when idling or done gathering. DO NOT include '/li'\nBe careful when changing this, GBR does not validate this command!".Loc());
         }
 
+        public static void DrawFishWithAutoHookBox()
+        {
+            DrawCheckbox("Fish with AutoHook".Loc(),
+                "After arriving at the fishing spot and confirming you can cast, let AutoHook cast and hook. A temporary AutoHook preset is made for the target fish and deleted afterwards, and your AutoHook settings are restored.\nIf AutoHook is missing, too old, has no data for the fish, or is paused by another plugin, GatherBuddy fishes by itself and tells you in chat.".Loc(),
+                GatherBuddy.Config.AutoGatherConfig.FishWithAutoHook, b => GatherBuddy.Config.AutoGatherConfig.FishWithAutoHook = b);
+            ImGui.SameLine();
+            ImGuiEx.PluginAvailabilityIndicator([new ImGuiEx.RequiredPluginInfo("AutoHook")]);
+            if (!GatherBuddy.Config.AutoGatherConfig.FishWithAutoHook)
+                return;
+
+            using var indent = ImRaii.PushIndent();
+            DrawCheckbox("Use the preset currently selected in AutoHook".Loc(),
+                "Do not make a preset; AutoHook fishes with the preset you selected there. Make sure that preset casts automatically, otherwise GatherBuddy takes over after 15 seconds.".Loc(),
+                GatherBuddy.Config.AutoGatherConfig.AutoHookUseSelectedPreset, b => GatherBuddy.Config.AutoGatherConfig.AutoHookUseSelectedPreset = b);
+        }
+
         public static void DrawSneakBeforeFishingBox()
             => DrawCheckbox("Use Sneak before fishing".Loc(),
                 "When auto-fishing as a Fisher, cast Sneak after arriving at the fishing spot if it is not already active.\nNot cast while in combat, while mounted, or when the action cannot be used.".Loc(),
@@ -992,6 +1008,7 @@ public partial class Interface
                 ConfigFunctions.DrawFinishTimedNodesBox();
                 ConfigFunctions.DrawCheckRetainersBox();
                 ConfigFunctions.DrawSneakBeforeFishingBox();
+                ConfigFunctions.DrawFishWithAutoHookBox();
                 ConfigFunctions.DrawAlwaysMapsBox();
                 ImGui.TreePop();
             }

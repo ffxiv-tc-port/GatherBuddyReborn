@@ -58,6 +58,7 @@ namespace GatherBuddy.AutoGather
             _activeItemList              =  new ActiveItemList(plugin.AutoGatherListsManager);
             ArtisanExporter              =  new Reflection.ArtisanExporter(plugin.AutoGatherListsManager);
             ResumeOffer                  =  new ReloadResumeOffer(this, Dalamud.PluginInterface.ConfigDirectory.FullName);
+            LoadAutoHookRecord();
             Svc.Chat.CheckMessageHandled += OnMessageHandled;
             Svc.Toasts.QuestToast        += OnQuestToastForFishing;
             //Svc.AddonLifecycle.RegisterListener(AddonEvent.PreFinalize, "Gathering", OnGatheringFinalize);
@@ -160,6 +161,7 @@ namespace GatherBuddy.AutoGather
                     _diademDialogLockSince = 0;
                     // 具名壓制租約:停用就立刻還回去,不要讓 AutoRetainer 等到租約逾時(5 分鐘)才恢復。
                     AutoRetainerSuppression.ReleaseNow("自動採集已停用");
+                    EndAutoHookFishing("自動採集已停用", false);
                     // 借走 AutoHook 的啟用開關就要還(與啟用分支的 SuppressNow 成對)。
                     AutoHookSuppression.RestoreNow("自動採集已停用");
                     ResetTeleportBusyGate();
@@ -181,6 +183,7 @@ namespace GatherBuddy.AutoGather
                     FarNodesSeenSoFar.Clear();
                     VisitedNodes.Clear();
                     ResetFishStations();
+                    _autoHookFallbackFish.Clear();
                 }
                 else
                 {
@@ -285,7 +288,9 @@ namespace GatherBuddy.AutoGather
             // 🔴 條件刻意只有 Enabled,沒有 !Waiting:等待期間仍然可能走到釣魚點,那正是要擋 AutoHook 搶竿的時候。
             // 📌 使用者手上的 AutoHook 若還沒有租約端點,Sync 走的是退回軌(舊的 SetPluginState
             //    對稱借還),那條路沒有續約這回事,只會週期性確認 AutoHook 還在不在。
-            AutoHookSuppression.Sync(Enabled);
+            // 交棒給 AutoHook 期間不壓制它(先讓 TickAutoHookFishing 判斷要不要收尾)。
+            TickAutoHookFishing();
+            AutoHookSuppression.Sync(Enabled && _autoHookFishing == null);
 
             // Always check these first
             if (!IsGathering)
@@ -390,6 +395,7 @@ namespace GatherBuddy.AutoGather
 
             if (FreeInventorySlots == 0)
             {
+                EndAutoHookFishing("背包滿了", true);
                 if (HasReducibleItems())
                 {
                     if (IsGathering)
@@ -439,6 +445,7 @@ namespace GatherBuddy.AutoGather
 
                 if (fish.Count == 0 && Player.Job == Job.FSH)
                 {
+                    EndAutoHookFishing("沒有要釣的魚了", true);
                     QueueQuitFishingTasks();
                 }
 
@@ -467,6 +474,7 @@ namespace GatherBuddy.AutoGather
             //    ⚠️ IsEnabled 仍排在 AreAnyRetainers... 之前:AutoRetainer 不在時在它那裡短路,不會去打不存在的端點。
             if (GatherBuddy.Config.AutoGatherConfig.AutoRetainerMultiMode && AutoRetainer.IsEnabled && AutoRetainer.AreAnyRetainersAvailableForCurrentChara())
             {
+                EndAutoHookFishing("讓位給 AutoRetainer", true);
                 Waiting = true;
                 _plugin.Ipc.AutoGatherWaiting();
                 return;
@@ -507,6 +515,7 @@ namespace GatherBuddy.AutoGather
             {
                 if (SpiritbondMax > 0)
                 {
+                    EndAutoHookFishing("精製魔晶石", true);
                     if (IsGathering)
                     {
                         QueueQuitFishingTasks();
@@ -518,6 +527,7 @@ namespace GatherBuddy.AutoGather
 
                 if (FreeInventorySlots < 20 && HasReducibleItems())
                 {
+                    EndAutoHookFishing("精選", true);
                     ReduceItems(false);
                     return;
                 }
@@ -530,6 +540,7 @@ namespace GatherBuddy.AutoGather
             var next = _next;
             if (!next.Any())
             {
+                EndAutoHookFishing("沒有可採集的目標", true);
                 if (!_activeItemList.HasItemsToGather)
                 {
                     AbortAutoGather(reason: "Nothing left to gather.");
@@ -570,7 +581,10 @@ namespace GatherBuddy.AutoGather
             }
 
             if (RepairIfNeeded())
+            {
+                EndAutoHookFishing("修理裝備", true);
                 return;
+            }
 
             if (!GatherBuddy.Config.AutoGatherConfig.UseNavigation)
             {
@@ -910,6 +924,7 @@ namespace GatherBuddy.AutoGather
 
             if (!FishingSpotData.TryGetValue(fish, out var fishingSpotData))
             {
+                EndAutoHookFishing("換了釣場", true);
                 var positionData = _plugin.FishRecorder.GetPositionForFishingSpot(fish!.FishingSpot);
                 if (!positionData.HasValue)
                 {
@@ -931,6 +946,7 @@ namespace GatherBuddy.AutoGather
             {
                 Svc.Log.Debug("Time for a new fishing spot!");
                 FishingSpotData.Remove(fish);
+                EndAutoHookFishing("釣場停留時間到了", true);
                 if (IsGathering || IsFishing)
                 {
                     QueueQuitFishingTasks();
@@ -940,7 +956,10 @@ namespace GatherBuddy.AutoGather
             }
 
             if (TryRelocateForWaryFish(fish, fishingSpotData))
+            {
+                EndAutoHookFishing("魚警戒換站位", true);
                 return true;
+            }
 
             if (AtFishStation(fishingSpotData.Position))
             {
@@ -962,12 +981,17 @@ namespace GatherBuddy.AutoGather
                     Svc.Log.Debug($"Fishing Spot is valid for {(fishingSpotData.Expiration - DateTime.Now).TotalSeconds} seconds");
 
                 if (!FishStationReady(fish, fishingSpotData))
+                {
+                    EndAutoHookFishing("站位要重新確認", true);
                     return false;
+                }
 
                 AutoStatus = "Fishing...".Loc();
-                DoFishingTasks(next);
+                DoFishingTasks(next, _fishStation is { Verified: true } ? fishingSpotData.Position : null);
                 return false;
             }
+
+            EndAutoHookFishing("離開了站位", true);
 
             if (CurrentDestination != fishingSpotData.Position)
             {
@@ -1569,6 +1593,7 @@ namespace GatherBuddy.AutoGather
         {
             // 🔴 最先做:卸載時一定要把壓制租約還回去,否則 AutoRetainer 要等到逾時(5 分鐘)才會恢復。
             AutoRetainerSuppression.ReleaseNow("GatherBuddyReborn 正在卸載");
+            EndAutoHookFishing("GatherBuddyReborn 正在卸載", false);
             AutoHookSuppression.RestoreNow("GatherBuddyReborn 正在卸載");
             StopOwnNavigation("卸載時");
             YesAlready.Unlock();

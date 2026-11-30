@@ -137,7 +137,8 @@ namespace GatherBuddy.AutoGather
 
         public FishingState LastState = FishingState.None;
 
-        private void DoFishingTasks(IEnumerable<GatherTarget> targets)
+        /// <param name="verifiedStation">到點且確認能拋竿時的站位；只有這時才會開始交給 AutoHook。</param>
+        private void DoFishingTasks(IEnumerable<GatherTarget> targets, System.Numerics.Vector3? verifiedStation = null)
         {
             var state  = GatherBuddy.EventFramework.FishingState;
             var config = MatchConfigPreset(targets.First(t => t.Fish != null).Fish!);
@@ -146,6 +147,9 @@ namespace GatherBuddy.AutoGather
                 TaskManager.DelayNext(1000);
                 return;
             }
+
+            if (FishingByAutoHook(targets.First(t => t.Fish != null), verifiedStation))
+                return;
 
             if (EzThrottler.Throttle("GBR Fishing", 500))
             {

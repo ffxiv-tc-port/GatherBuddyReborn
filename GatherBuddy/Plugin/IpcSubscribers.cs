@@ -695,6 +695,29 @@ namespace GatherBuddy.Plugin
 
         [EzIPC("AutoHook.ReleaseSuppression", applyPrefix: false)]
         internal static readonly Func<Guid, bool> ReleaseSuppression;
+
+        // ── 釣魚交給 AutoHook（AutoGather.AutoHookFishing.cs）──────────────────────────
+        // 提供端 AutoHook/IPC/AutoHookIPC.cs；GetSelectedPresetName 回 string?（逾時＝null），不可宣告成 string。
+        [EzIPC("AutoHook.CreateAndSelectAnonymousPresetForFish", applyPrefix: false)]
+        internal static readonly Func<uint, bool, bool, string> CreateAndSelectAnonymousPresetForFish;
+
+        [EzIPC("AutoHook.GetSelectedPresetName", applyPrefix: false)]
+        internal static readonly Func<string?> GetSelectedPresetName;
+
+        [EzIPC("AutoHook.DeleteAnonymousPreset", applyPrefix: false)]
+        internal static readonly Func<string, bool> DeleteAnonymousPreset;
+
+        [EzIPC("AutoHook.SetPreset", applyPrefix: false)]
+        internal static readonly Action<string> SetPreset;
+
+        [EzIPC("AutoHook.GetAutoStartFishing", applyPrefix: false)]
+        internal static readonly Func<bool> GetAutoStartFishing;
+
+        [EzIPC("AutoHook.SetAutoStartFishing", applyPrefix: false)]
+        internal static readonly Action<bool> SetAutoStartFishing;
+
+        [EzIPC("AutoHook.GetEffectivePluginState", applyPrefix: false)]
+        internal static readonly Func<bool> GetEffectivePluginState;
     }
 
     internal static class AutoRetainer

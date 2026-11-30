@@ -103,6 +103,13 @@ namespace GatherBuddy.AutoGather
         public bool UseSneakBeforeFishing { get; set; } = false;
         public bool AlwaysGatherMaps { get; set; } = false;
         public int MaxFishingSpotMinutes { get; set; } = 20;
+
+        /// <summary>到了釣點、確認能拋竿之後，拋竿與提鉤交給 AutoHook；交不出去就由 GatherBuddy 自己釣並在聊天欄提示。</summary>
+        public bool FishWithAutoHook { get; set; } = true;
+
+        /// <summary>交給 AutoHook 時直接用使用者在 AutoHook 選好的 preset，不另外建立。</summary>
+        public bool AutoHookUseSelectedPreset { get; set; } = false;
+
         public bool UseNavigation { get; set; } = true;
 
         /// <summary>
