@@ -192,14 +192,6 @@ public partial class Interface
                 "The command used when idling or done gathering. DO NOT include '/li'\nBe careful when changing this, GBR does not validate this command!".Loc());
         }
 
-        public static void DrawFishCollectionBox()
-            => DrawCheckbox("Opt-in to fishing data collection".Loc(),
-                ("With this enabled, whenever you catch a fish the data for that fish will be uploaded to a remote server\n"
-              + "The purpose of this data collection is to allow for a usable auto-fishing feature to be built\n"
-              + "No personal information about you or your character will be collected, only data relevant to the caught fish\n"
-              + "You can opt-out again at any time by simply disabling this checkbox.").Loc(), GatherBuddy.Config.AutoGatherConfig.FishDataCollection,
-                b => GatherBuddy.Config.AutoGatherConfig.FishDataCollection = b);
-
         public static void DrawSneakBeforeFishingBox()
             => DrawCheckbox("Use Sneak before fishing".Loc(),
                 "When auto-fishing as a Fisher, cast Sneak after arriving at the fishing spot if it is not already active.\nNot cast while in combat, while mounted, or when the action cannot be used.".Loc(),
@@ -999,7 +991,6 @@ public partial class Interface
                 ConfigFunctions.DrawAbandonNodesBox();
                 ConfigFunctions.DrawFinishTimedNodesBox();
                 ConfigFunctions.DrawCheckRetainersBox();
-                ConfigFunctions.DrawFishCollectionBox();
                 ConfigFunctions.DrawSneakBeforeFishingBox();
                 ConfigFunctions.DrawAlwaysMapsBox();
                 ImGui.TreePop();

@@ -226,12 +226,6 @@ public partial class Interface
         if (!ImGui.CollapsingHeader("Fishing State".Loc()))
             return;
 
-        ImGui.Text($"Remote Task State (Upload): {_plugin.FishRecorder.RemoteRecordsUploadTask.Status}");
-        if (ImGui.Button("Force Cancellation".Loc()))
-        {
-            _plugin.FishRecorder.StopRemoteRecordsRequests();
-        }
-
         using var table = ImRaii.Table("##Framework", 2);
         if (!table)
             return;

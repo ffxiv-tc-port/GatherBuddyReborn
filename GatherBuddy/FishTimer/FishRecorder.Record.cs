@@ -275,8 +275,6 @@ public partial class FishRecorder
 
     private void OnFrameworkUpdate(IFramework _)
     {
-        if (GatherBuddy.Config.AutoGatherConfig.FishDataCollection && UploadTaskReady && NextRemoteRecordsUpdate < DateTime.Now)
-            StartRemoteRecordsUpload();
         TimedSave();
         UpdateLureStatus();
         var state = GatherBuddy.EventFramework.FishingState;
@@ -296,13 +294,6 @@ public partial class FishRecorder
                 Step |= CatchSteps.NoMoreHook;
                 break;
         }
-    }
-
-    // 閉包放在自己的方法裡：寫在 OnFrameworkUpdate 裡時，編譯器會在每幀進入方法時就配置它。
-    private void StartRemoteRecordsUpload()
-    {
-        var token = RemoteRecordsCancellationTokenSource.Token;
-        RemoteRecordsUploadTask = Task.Run(() => UploadLocalRecords(token), token);
     }
 
     // 與 LocalPlayer.StatusList.FirstOrDefault(StatusId is 3972 or 3973) 同序同條件（空格略過、PlayerState 未載入＝沒有狀態），

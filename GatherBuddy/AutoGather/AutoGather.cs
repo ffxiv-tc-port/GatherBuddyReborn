@@ -401,8 +401,6 @@ namespace GatherBuddy.AutoGather
                 return;
             }
 
-            // 刻意不把自動釣魚綁在 FishDataCollection 上：上傳是純自願，唯一的上傳觸發點在 FishRecorder.OnFrameworkUpdate、只看該旗標。
-
             if (IsGathering)
             {
 

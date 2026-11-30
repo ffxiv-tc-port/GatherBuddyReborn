@@ -278,27 +278,6 @@ public partial class FishRecord
     public bool NothingHooked()
         => Hook == HookSet.None && Tug != BiteType.None;
 
-    public SimpleFishRecord ToSimpleRecord()
-    {
-        var newRecord = new SimpleFishRecord();
-        newRecord.Id          = Id;
-        newRecord.BaitId      = _bait;
-        newRecord.CatchId     = _catch;
-        newRecord.Timestamp   = _timeStamp;
-        newRecord.Effects     = Flags;
-        newRecord.Bite        = Bite;
-        newRecord.Perception  = Perception;
-        newRecord.Gathering   = Gathering;
-        newRecord.FishingSpot = _fishingSpot;
-        newRecord.TugAndHook  = _tugAndHook;
-        newRecord.Amount      = Amount;
-        newRecord.PositionX   = _x;
-        newRecord.PositionY   = _y;
-        newRecord.PositionZ   = _z;
-        newRecord.Rotation    = _rotation;
-        return newRecord;
-    }
-
     public static FishRecord FromSimpleRecord(SimpleFishRecord simpleRecord)
     {
         var record = new FishRecord();
