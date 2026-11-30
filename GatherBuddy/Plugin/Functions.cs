@@ -166,6 +166,11 @@ public static class Functions
         => Dalamud.GameData.GetExcelSheet<TerritoryType>()
             .GetRowOrDefault(Dalamud.ClientState.TerritoryType)?.TerritoryIntendedUse.RowId == 49;
 
+    // TerritoryIntendedUse 2＝旅店房間、14＝住宅內（含公會工坊與公寓大廳）；住宅區室外（13）不算。
+    public static bool AtHome()
+        => Dalamud.GameData.GetExcelSheet<TerritoryType>()
+            .GetRowOrDefault(Dalamud.ClientState.TerritoryType)?.TerritoryIntendedUse.RowId is 2 or 14;
+
     public static bool Move<T>(IList<T> list, int idx1, int idx2)
     {
         idx1 = Math.Clamp(idx1, 0, list.Count - 1);

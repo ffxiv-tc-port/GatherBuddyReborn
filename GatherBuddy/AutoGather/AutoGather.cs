@@ -209,6 +209,13 @@ namespace GatherBuddy.AutoGather
 
             WentHome = true;
 
+            // 已經在家還叫 Lifestream 回家＝出門再傳回來。
+            if (Functions.AtHome())
+            {
+                GatherBuddy.Log.Information("[GoHome] 已在旅店房間或住宅內，不呼叫 Lifestream 回家");
+                return false;
+            }
+
             if (Dalamud.Conditions[ConditionFlag.BoundByDuty])
                 return false;
 
