@@ -8,6 +8,7 @@ using GatherBuddy.Classes;
 using GatherBuddy.Interfaces;
 using GatherBuddy.Plugin;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using OtterGui;
 using Functions = GatherBuddy.Plugin.Functions;
 
@@ -24,6 +25,8 @@ public partial class AutoGatherListsManager : IDisposable
     private readonly List<(Gatherable Item, uint Quantity)> _activeItems   = [];
     private readonly List<(Gatherable Item, uint Quantity)> _fallbackItems = [];
     private readonly List<(Fish Fish, uint Quantity)>       _activeFish    = [];
+    private readonly List<JToken>                           _unreadable    = [];
+    private          bool                                   _saveBlocked;
 
     // 唯讀外殼只包一次：它是底下那個 List 的即時檢視，每次讀屬性都重包只是多配置一個物件。
     public ReadOnlyCollection<AutoGatherList> Lists { get; }
@@ -82,6 +85,9 @@ public partial class AutoGatherListsManager : IDisposable
 
     public void Save()
     {
+        if (_saveBlocked)
+            return;
+
         var file = Functions.ObtainSaveFile(FileName);
         if (file == null)
             return;
@@ -97,8 +103,53 @@ public partial class AutoGatherListsManager : IDisposable
         }
     }
 
+    // 讀不懂的清單原文接在陣列尾端照寫：之後的版本讀得懂時就會回來。
     private string SerializeLists()
-        => JsonConvert.SerializeObject(_lists.Select(p => new AutoGatherList.Config(p)), Formatting.Indented);
+    {
+        var configs = _lists.Select(p => new AutoGatherList.Config(p));
+        if (_unreadable.Count == 0)
+            return JsonConvert.SerializeObject(configs, Formatting.Indented);
+
+        var array = JArray.FromObject(configs);
+        foreach (var token in _unreadable)
+            array.Add(token.DeepClone());
+        return array.ToString(Formatting.Indented);
+    }
+
+    /// <summary>逐份解析存檔內容。Changed＝讀進來的清單有道具被略過、修正或遷移，要寫回；讀不懂的清單不算。</summary>
+    /// <remarks>一份清單讀不懂只略過那一份，原文放進 Unreadable；整份不是 JSON 陣列才擲例外。</remarks>
+    internal sealed record ParsedLists(List<AutoGatherList> Lists, List<JToken> Unreadable, List<string> Problems, bool Changed);
+
+    internal static ParsedLists ParseLists(string text)
+    {
+        // 不讓 JToken 把像日期的清單名稱轉成 DateTime（寫回時格式會變）。
+        using var reader = new JsonTextReader(new StringReader(text)) { DateParseHandling = DateParseHandling.None };
+        if (JToken.ReadFrom(reader) is not JArray array)
+            throw new JsonSerializationException("最外層不是清單陣列");
+
+        var lists      = new List<AutoGatherList>(array.Count);
+        var unreadable = new List<JToken>();
+        var problems   = new List<string>();
+        var changed    = false;
+        for (var i = 0; i < array.Count; ++i)
+        {
+            try
+            {
+                changed |= AutoGatherList.FromConfig(array[i].ToObject<AutoGatherList.Config>(), out var list);
+                lists.Add(list);
+            }
+            catch (Exception e)
+            {
+                unreadable.Add(array[i]);
+                problems.Add($"第 {i + 1} 份「{ListNameOf(array[i])}」（{e.GetType().Name}: {e.Message}）");
+            }
+        }
+
+        return new ParsedLists(lists, unreadable, problems, changed);
+    }
+
+    private static string ListNameOf(JToken token)
+        => token is JObject obj && obj["Name"] is JValue { Type: JTokenType.String } name ? (string)name! : "?";
 
     public static AutoGatherListsManager Load()
     {
@@ -121,13 +172,18 @@ public partial class AutoGatherListsManager : IDisposable
         var fromFallback = change;
         try
         {
-            var text = File.ReadAllText(file.FullName);
-            var data = JsonConvert.DeserializeObject<AutoGatherList.Config[]>(text)!;
-            ret._lists.Capacity = data.Length;
-            foreach (var cfg in data)
+            var text   = File.ReadAllText(file.FullName);
+            var parsed = ParseLists(text);
+            ret._lists.AddRange(parsed.Lists);
+            ret._unreadable.AddRange(parsed.Unreadable);
+            change |= parsed.Changed;
+
+            if (parsed.Problems.Count > 0)
             {
-                change |= AutoGatherList.FromConfig(cfg, out var list);
-                ret._lists.Add(list);
+                GatherBuddy.Log.Information($"[設定] {file.Name}：{parsed.Problems.Count} 份清單讀不進來，這次略過、不顯示；"
+                  + $"原內容留在存檔裡，存檔時照原樣寫回。{string.Join("；", parsed.Problems)}");
+                Communicator.PrintError($"[GatherBuddy Reborn] 自動採集清單有 {parsed.Problems.Count} 份讀不進來，這次先不顯示："
+                  + $"{string.Join("、", parsed.Unreadable.Select(t => $"「{ListNameOf(t)}」"))}。原內容仍保留在存檔裡，不會被刪掉。");
             }
 
             if (change)
@@ -141,10 +197,20 @@ public partial class AutoGatherListsManager : IDisposable
         catch (Exception e)
         {
             GatherBuddy.Log.Error($"Error deserializing auto gather lists:\n{e}");
-            Communicator.PrintError($"[GatherBuddy Reborn] Auto gather lists failed to load and have been reset.");
-            if (!fromFallback)
-                Functions.BackupUnreadableSaveFile(file, e, "這次已用讀進來的部分（可能是空的）立即覆寫原檔。");
-            ret.Save();
+            if (fromFallback)
+            {
+                Communicator.PrintError($"[GatherBuddy Reborn] Auto gather lists failed to load and have been reset.");
+                ret.Save();
+            }
+            else
+            {
+                // 刻意不立即寫回：原檔留著，修好後的版本還讀得回來；備份不成就整個載入期間都不寫它。
+                var backup = Functions.BackupUnreadableSaveFile(file, e, "這次不寫回；之後新增或修改清單時才會用當時的清單整份覆寫原檔。");
+                ret._saveBlocked = backup == null;
+                Communicator.PrintError(backup == null
+                    ? "[GatherBuddy Reborn] 自動採集清單整份讀不進來，這次以空白清單啟動；備份原檔失敗，所以這次載入期間不會寫入清單存檔（這段期間新增或修改的清單重開後不會保留）。"
+                    : $"[GatherBuddy Reborn] 自動採集清單整份讀不進來，這次以空白清單啟動；原檔沒有被覆寫，並已備份為 {backup}。");
+            }
         }
 
         ret.SetActiveItems();
