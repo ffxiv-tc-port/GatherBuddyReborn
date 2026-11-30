@@ -103,6 +103,10 @@ public partial class Interface
                     return;
 
                 var list = _plugin.AutoGatherListsManager.Lists[idx];
+                // 目標清單已有這個道具時 AddItem 會什麼都不做：先刪來源就等於把它丟掉。
+                if (list != obj.list && list.Quantities.ContainsKey(obj.Item))
+                    return;
+
                 _plugin.AutoGatherListsManager.RemoveItem(obj.list, obj.ItemIdx);
                 _plugin.AutoGatherListsManager.AddItem(list, obj.Item);
             }
