@@ -126,16 +126,20 @@ public static partial class Fish
             .Bite(data, HookSet.Powerful, BiteType.Legendary);
         data.Apply(31600, Patch.ReflectionsInCrystal) // Grade 3 Artisanal Skybuilders' Archaeopteryx
             .Bait(data, 30280)
-            .Bite(data, HookSet.Precise, BiteType.Legendary);
+            .Bite(data, HookSet.Precise, BiteType.Legendary)
+            .Weather(data, 136);
         data.Apply(31601, Patch.ReflectionsInCrystal) // Grade 3 Artisanal Skybuilders' Wyvern
             .Mooch(data, 32894)
-            .Bite(data, HookSet.Powerful, BiteType.Legendary);
+            .Bite(data, HookSet.Powerful, BiteType.Legendary)
+            .Weather(data, 133);
         data.Apply(31602, Patch.ReflectionsInCrystal) // Grade 3 Artisanal Skybuilders' Cloudshark
             .Bait(data, 30279)
-            .Bite(data, HookSet.Powerful, BiteType.Legendary);
+            .Bite(data, HookSet.Powerful, BiteType.Legendary)
+            .Weather(data, 135);
         data.Apply(31603, Patch.ReflectionsInCrystal) // Grade 3 Artisanal Skybuilders' Helicoprion
             .Mooch(data, 32894)
-            .Bite(data, HookSet.Powerful, BiteType.Legendary);
+            .Bite(data, HookSet.Powerful, BiteType.Legendary)
+            .Weather(data, 134);
     }
     // @formatter:on
 }

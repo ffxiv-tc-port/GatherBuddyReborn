@@ -398,6 +398,9 @@ namespace GatherBuddy.AutoGather.Lists
 
             var fish = _listsManager.ActiveFish
                 .Where(NeedsGathering)
+                // 刻意不接雲冠群島靈天氣魚：上游「等到對的靈天氣才釣」的流程依賴沒移植的雲冠群島改寫，
+                // 少了它會在一般天氣白釣；這些魚在補上靈天氣條件前時段是 Invalid，本來就不會被選。
+                .Where(x => !x.Fish.UmbralWeather.IsUmbral)
                 .Where(x => (RequiresHomeWorld(x) && Functions.OnHomeWorld()) || !RequiresHomeWorld(x))
                 .Select(x => (x.Fish, x.Quantity, PreferredLocation: _listsManager.GetPreferredLocation(x.Fish) ?? x.Fish.FishingSpots.First()))
                 .Select(x => (x.Fish, x.PreferredLocation, Time: GatherBuddy.UptimeManager.NextUptime(x.Fish, adjustedServerTime).interval,

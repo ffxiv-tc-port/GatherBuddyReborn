@@ -746,8 +746,13 @@ public partial class Interface
 
         public static void DrawDoubleHookHintPopupBox()
             => DrawCheckbox("Show Multi Hook Hints".Loc(),
-                "Show if a fish can be double or triple hooked in Cosmic Exploration.".Loc(), // TODO: add ocean fishing when implemented.
+                "Show if a fish can be double or triple hooked in Cosmic Exploration and Ocean Fishing".Loc(),
                 GatherBuddy.Config.ShowMultiHookHints, b => GatherBuddy.Config.ShowMultiHookHints = b);
+
+        public static void DrawOceanTypeHintPopupBox()
+            => DrawCheckbox("Show Ocean Type Hints".Loc(),
+                "Show what type of fish in Ocean Fishing".Loc(),
+                GatherBuddy.Config.ShowOceanTypeHints, b => GatherBuddy.Config.ShowOceanTypeHints = b);
 
 
         // Fish Stats Window
@@ -1107,6 +1112,7 @@ public partial class Interface
                 ConfigFunctions.DrawHideFishPopupBox();
                 ConfigFunctions.DrawCollectableHintPopupBox();
                 ConfigFunctions.DrawDoubleHookHintPopupBox();
+                ConfigFunctions.DrawOceanTypeHintPopupBox();
                 ImGui.TreePop();
             }
 

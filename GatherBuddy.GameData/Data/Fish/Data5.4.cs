@@ -52,7 +52,8 @@ public static partial class Fish
             .Bait(data, 29715)
             .Points(10)
             .MultiHook(2)
-            .Bite(data, HookSet.Powerful, BiteType.Strong);
+            .Bite(data, HookSet.Powerful, BiteType.Strong)
+            .OceanType(OceanSpecies.Crab);
         data.Apply(32056, Patch.FuturesRewritten) // Lady's Cameo
             .Bait(data, 29714)
             .Points(15)
@@ -63,12 +64,14 @@ public static partial class Fish
             .Bait(data, 29714)
             .Points(9)
             .MultiHook(2)
-            .Bite(data, HookSet.Precise, BiteType.Weak);
+            .Bite(data, HookSet.Precise, BiteType.Weak)
+            .OceanType(OceanSpecies.Fugu);
         data.Apply(32058, Patch.FuturesRewritten) // Goobbue Ray
             .Bait(data, 29716)
             .Points(33)
             .MultiHook(2)
-            .Bite(data, HookSet.Powerful, BiteType.Strong);
+            .Bite(data, HookSet.Powerful, BiteType.Strong)
+            .OceanType(OceanSpecies.Manta);
         data.Apply(32059, Patch.FuturesRewritten) // Watermoura
             .Bait(data, 29715)
             .Points(41)
@@ -106,12 +109,14 @@ public static partial class Fish
             .Points(84)
             .MultiHook(4)
             .Bite(data, HookSet.Powerful, BiteType.Strong)
+            .OceanType(OceanSpecies.Crab)
             .Ocean(OceanTime.Day, OceanTime.Sunset, OceanTime.Night);
         data.Apply(32066, Patch.FuturesRewritten) // Mythril Boxfish
             .Bait(data, 29714)
             .Points(64)
             .MultiHook(4)
             .Bite(data, HookSet.Precise, BiteType.Weak)
+            .OceanType(OceanSpecies.Fugu)
             .Ocean(OceanTime.Day, OceanTime.Sunset, OceanTime.Night);
         data.Apply(32067, Patch.FuturesRewritten) // Mistbeard's Cup
             .Bait(data, 27590)
@@ -136,6 +141,7 @@ public static partial class Fish
             .Points(75)
             .MultiHook(4)
             .Bite(data, HookSet.Powerful, BiteType.Legendary)
+            .OceanType(OceanSpecies.Manta)
             .Ocean(OceanTime.Day, OceanTime.Sunset, OceanTime.Night);
         data.Apply(32071, Patch.FuturesRewritten) // Devil's Sting
             .Bait(data, 29715)
@@ -165,7 +171,8 @@ public static partial class Fish
             .Bait(data, 29714)
             .Points(9)
             .MultiHook(2)
-            .Bite(data, HookSet.Precise, BiteType.Weak);
+            .Bite(data, HookSet.Precise, BiteType.Weak)
+            .OceanType(OceanSpecies.Crab);
         data.Apply(32076, Patch.FuturesRewritten) // Star of the Destroyer
             .Bait(data, 29714)
             .Points(14)
@@ -187,7 +194,8 @@ public static partial class Fish
             .Bait(data, 29714)
             .Points(28)
             .MultiHook(4)
-            .Bite(data, HookSet.Precise, BiteType.Weak);
+            .Bite(data, HookSet.Precise, BiteType.Weak)
+            .OceanType(OceanSpecies.Crab);
         data.Apply(32080, Patch.FuturesRewritten) // Blue Stitcher
             .Bait(data, 29715)
             .Points(30)
@@ -219,6 +227,7 @@ public static partial class Fish
             .Points(102)
             .MultiHook(4)
             .Bite(data, HookSet.Precise, BiteType.Weak)
+            .OceanType(OceanSpecies.Crab)
             .Ocean(OceanTime.Day);
         data.Apply(32086, Patch.FuturesRewritten) // Dravanian Bream
             .Bait(data, 29715)
@@ -231,6 +240,7 @@ public static partial class Fish
             .Points(102)
             .MultiHook(4)
             .Bite(data, HookSet.Powerful, BiteType.Strong)
+            .OceanType(OceanSpecies.Manta)
             .Ocean(OceanTime.Night);
         data.Apply(32088, Patch.FuturesRewritten) // Serrated Clam
             .Bait(data, 29714)
@@ -249,6 +259,7 @@ public static partial class Fish
             .Points(255)
             .MultiHook(4)
             .Bite(data, HookSet.Precise, BiteType.Weak)
+            .OceanType(OceanSpecies.Crab)
             .Ocean(OceanTime.Day);
         data.Apply(32091, Patch.FuturesRewritten) // Gory Tuna
             .Bait(data, 29716)
@@ -267,6 +278,7 @@ public static partial class Fish
             .Points(460)
             .MultiHook(2)
             .Bite(data, HookSet.Powerful, BiteType.Legendary)
+            .OceanType(OceanSpecies.Shark)
             .Ocean(OceanTime.Day, OceanTime.Sunset, OceanTime.Night);
         data.Apply(32094, Patch.FuturesRewritten) // Seafaring Toad
             .Bait(data, 2587)
@@ -278,7 +290,8 @@ public static partial class Fish
             .Bait(data, 29714)
             .Points(10)
             .MultiHook(2)
-            .Bite(data, HookSet.Precise, BiteType.Weak);
+            .Bite(data, HookSet.Precise, BiteType.Weak)
+            .OceanType(OceanSpecies.Fugu);
         data.Apply(32096, Patch.FuturesRewritten) // Rothlyt Kelp
             .Bait(data, 29714)
             .Points(10)
@@ -289,12 +302,14 @@ public static partial class Fish
             .Points(13)
             .MultiHook(2)
             .Bite(data, HookSet.Powerful, BiteType.Strong)
+            .OceanType(OceanSpecies.Jellyfish)
             .Weather(data, 1, 2, 3, 4);
         data.Apply(32098, Patch.FuturesRewritten) // Honeycomb Fish
             .Bait(data, 29714)
             .Points(29)
             .MultiHook(4)
-            .Bite(data, HookSet.Precise, BiteType.Weak);
+            .Bite(data, HookSet.Precise, BiteType.Weak)
+            .OceanType(OceanSpecies.Fugu);
         data.Apply(32099, Patch.FuturesRewritten) // Godsbed
             .Bait(data, 29716)
             .Points(29)
@@ -311,7 +326,8 @@ public static partial class Fish
             .Bait(data, 29715)
             .Points(44)
             .MultiHook(2)
-            .Bite(data, HookSet.Powerful, BiteType.Legendary);
+            .Bite(data, HookSet.Powerful, BiteType.Legendary)
+            .OceanType(OceanSpecies.Shark);
         data.Apply(32102, Patch.FuturesRewritten) // Nephrite Eel
             .Bait(data, 29715)
             .Points(44)
@@ -332,6 +348,7 @@ public static partial class Fish
             .Points(107)
             .MultiHook(4)
             .Bite(data, HookSet.Precise, BiteType.Weak)
+            .OceanType(OceanSpecies.Fugu)
             .Ocean(OceanTime.Day, OceanTime.Night);
         data.Apply(32106, Patch.FuturesRewritten) // Smooth Jaguar
             .Bait(data, 29716)
@@ -356,6 +373,7 @@ public static partial class Fish
             .Points(237)
             .MultiHook(4)
             .Bite(data, HookSet.Powerful, BiteType.Strong)
+            .OceanType(OceanSpecies.Fugu)
             .Ocean(OceanTime.Day, OceanTime.Night);
         data.Apply(32110, Patch.FuturesRewritten) // Trollfish
             .Mooch(data, 29714, 32107)
@@ -368,6 +386,7 @@ public static partial class Fish
             .Points(125)
             .MultiHook(4)
             .Bite(data, HookSet.Powerful, BiteType.Strong)
+            .OceanType(OceanSpecies.Manta)
             .Ocean(OceanTime.Day);
         data.Apply(32112, Patch.FuturesRewritten) // Crepe Sole
             .Bait(data, 29714)
@@ -456,16 +475,20 @@ public static partial class Fish
             .Bite(data, HookSet.Powerful, BiteType.Legendary);
         data.Apply(32904, Patch.FuturesRewritten) // Grade 4 Artisanal Skybuilders' Marrella
             .Bait(data, 30281)
-            .Bite(data, HookSet.Precise, BiteType.Legendary);
+            .Bite(data, HookSet.Precise, BiteType.Legendary)
+            .Weather(data, 134);
         data.Apply(32905, Patch.FuturesRewritten) // Grade 4 Artisanal Skybuilders' Crimson Namitaro
             .Bait(data, 30280)
-            .Bite(data, HookSet.Powerful, BiteType.Legendary);
+            .Bite(data, HookSet.Powerful, BiteType.Legendary)
+            .Weather(data, 133);
         data.Apply(32906, Patch.FuturesRewritten) // Grade 4 Artisanal Skybuilders' Griffin
             .Mooch(data, 32894)
-            .Bite(data, HookSet.Powerful, BiteType.Legendary);
+            .Bite(data, HookSet.Powerful, BiteType.Legendary)
+            .Weather(data, 136);
         data.Apply(32907, Patch.FuturesRewritten) // Grade 4 Artisanal Skybuilders' Meganeura
             .Mooch(data, 32894)
-            .Bite(data, HookSet.Powerful, BiteType.Legendary);
+            .Bite(data, HookSet.Powerful, BiteType.Legendary)
+            .Weather(data, 135);
     }
     // @formatter:on
 }

@@ -58,6 +58,7 @@ public static partial class Fish
             .Points(43)
             .MultiHook(2)
             .Bite(data, HookSet.Precise, BiteType.Weak)
+            .OceanType(OceanSpecies.Fugu)
             .Weather(data, 1, 2, 15, 16);
         data.Apply(28941, Patch.EchoesOfAFallenStar) // Sunfly
             .Bait(data, 29714)
@@ -69,6 +70,7 @@ public static partial class Fish
             .Points(34)
             .MultiHook(2)
             .Bite(data, HookSet.Powerful, BiteType.Legendary)
+            .OceanType(OceanSpecies.Shark)
             .Weather(data, 1, 2, 3, 4, 7);
         data.Apply(29673, Patch.EchoesOfAFallenStar) // Thinker's Coral
             .Bait(data, 30136)
@@ -114,7 +116,8 @@ public static partial class Fish
             .Bait(data, 29715)
             .Points(27)
             .MultiHook(2)
-            .Bite(data, HookSet.Precise, BiteType.Weak);
+            .Bite(data, HookSet.Precise, BiteType.Weak)
+            .OceanType(OceanSpecies.Fugu);
         data.Apply(29725, Patch.EchoesOfAFallenStar) // Momora Mora
             .Bait(data, 29716)
             .Points(22)
@@ -156,7 +159,8 @@ public static partial class Fish
             .Bait(data, 29714)
             .Points(47)
             .MultiHook(2)
-            .Bite(data, HookSet.Precise, BiteType.Weak);
+            .Bite(data, HookSet.Precise, BiteType.Weak)
+            .OceanType(OceanSpecies.Fugu);
         data.Apply(29733, Patch.EchoesOfAFallenStar) // Ogre Eel
             .Bait(data, 29716)
             .Points(38)
@@ -167,12 +171,14 @@ public static partial class Fish
             .Bait(data, 29715)
             .Points(59)
             .MultiHook(4)
-            .Bite(data, HookSet.Powerful, BiteType.Strong);
+            .Bite(data, HookSet.Powerful, BiteType.Strong)
+            .OceanType(OceanSpecies.Octopus);
         data.Apply(29735, Patch.EchoesOfAFallenStar) // Chrome Hammerhead
             .Bait(data, 29716)
             .Points(32)
             .MultiHook(4)
-            .Bite(data, HookSet.Powerful, BiteType.Legendary);
+            .Bite(data, HookSet.Powerful, BiteType.Legendary)
+            .OceanType(OceanSpecies.Shark);
         data.Apply(29736, Patch.EchoesOfAFallenStar) // Floefish
             .Bait(data, 29714)
             .Points(13)
@@ -193,18 +199,21 @@ public static partial class Fish
             .Bait(data, 29714)
             .Points(10)
             .MultiHook(3, 4)
-            .Bite(data, HookSet.Precise, BiteType.Weak);
+            .Bite(data, HookSet.Precise, BiteType.Weak)
+            .OceanType(OceanSpecies.Jellyfish);
         data.Apply(29740, Patch.EchoesOfAFallenStar) // Shaggy Seadragon
             .Bait(data, 29714)
             .Points(35)
             .MultiHook(4)
             .Bite(data, HookSet.Precise, BiteType.Weak)
+            .OceanType(OceanSpecies.Seadragon)
             .Weather(data, 1, 2, 5, 6);
         data.Apply(29741, Patch.EchoesOfAFallenStar) // Net Crawler
             .Bait(data, 29715)
             .Points(36)
             .MultiHook(2)
-            .Bite(data, HookSet.Powerful, BiteType.Strong);
+            .Bite(data, HookSet.Powerful, BiteType.Strong)
+            .OceanType(OceanSpecies.Crab);
         data.Apply(29742, Patch.EchoesOfAFallenStar) // Dark Nautilus
             .Bait(data, 29715)
             .Points(46)
@@ -252,12 +261,14 @@ public static partial class Fish
             .Points(78)
             .MultiHook(4)
             .Bite(data, HookSet.Powerful, BiteType.Strong)
+            .OceanType(OceanSpecies.Shark)
             .Ocean(OceanTime.Day, OceanTime.Sunset, OceanTime.Night);
         data.Apply(29751, Patch.EchoesOfAFallenStar) // Quicksilver Blade
             .Bait(data, 29716)
             .Points(213)
             .MultiHook(2)
             .Bite(data, HookSet.Powerful, BiteType.Strong)
+            .OceanType(OceanSpecies.Shark)
             .Ocean(OceanTime.Sunset);
         data.Apply(29752, Patch.EchoesOfAFallenStar) // Navigator's Print
             .Bait(data, 29715)
@@ -294,6 +305,7 @@ public static partial class Fish
             .Points(156)
             .MultiHook(4)
             .Bite(data, HookSet.Precise, BiteType.Weak)
+            .OceanType(OceanSpecies.Jellyfish)
             .Ocean(OceanTime.Sunset);
         data.Apply(29758, Patch.EchoesOfAFallenStar) // Great Grandmarlin
             .Mooch(data, 29714, 29761)
@@ -324,18 +336,21 @@ public static partial class Fish
             .Points(222)
             .MultiHook(4)
             .Bite(data, HookSet.Precise, BiteType.Weak)
+            .OceanType(OceanSpecies.Jellyfish)
             .Ocean(OceanTime.Night);
         data.Apply(29763, Patch.EchoesOfAFallenStar) // Aetheric Seadragon
             .Mooch(data, 29714, 29761)
             .Points(245)
             .MultiHook(2)
             .Bite(data, HookSet.Powerful, BiteType.Strong)
+            .OceanType(OceanSpecies.Seadragon)
             .Ocean(OceanTime.Night);
         data.Apply(29764, Patch.EchoesOfAFallenStar) // Coral Seadragon
             .Bait(data, 29714)
             .Points(189)
             .MultiHook(4)
             .Bite(data, HookSet.Precise, BiteType.Weak)
+            .OceanType(OceanSpecies.Seadragon)
             .Ocean(OceanTime.Sunset);
         data.Apply(29765, Patch.EchoesOfAFallenStar) // Roguesaurus
             .Mooch(data, 29714, 29761)
@@ -348,18 +363,21 @@ public static partial class Fish
             .Points(94)
             .MultiHook(4)
             .Bite(data, HookSet.Powerful, BiteType.Strong)
+            .OceanType(OceanSpecies.Octopus)
             .Ocean(OceanTime.Day, OceanTime.Sunset, OceanTime.Night);
         data.Apply(29767, Patch.EchoesOfAFallenStar) // Sweeper
             .Bait(data, 29716)
             .Points(216)
             .MultiHook(2)
             .Bite(data, HookSet.Powerful, BiteType.Strong)
+            .OceanType(OceanSpecies.Shark)
             .Ocean(OceanTime.Day);
         data.Apply(29768, Patch.EchoesOfAFallenStar) // Silencer
             .Bait(data, 29714)
             .Points(89)
             .MultiHook(4)
             .Bite(data, HookSet.Precise, BiteType.Weak)
+            .OceanType(OceanSpecies.Fugu)
             .Ocean(OceanTime.Day, OceanTime.Sunset, OceanTime.Night);
         data.Apply(29769, Patch.EchoesOfAFallenStar) // Deep-sea Eel
             .Bait(data, 29716)
@@ -372,6 +390,7 @@ public static partial class Fish
             .Points(216)
             .MultiHook(4)
             .Bite(data, HookSet.Powerful, BiteType.Legendary)
+            .OceanType(OceanSpecies.Shark)
             .Ocean(OceanTime.Day);
         data.Apply(29771, Patch.EchoesOfAFallenStar) // Wild Urchin
             .Bait(data, 29714)
@@ -390,6 +409,7 @@ public static partial class Fish
             .Points(198)
             .MultiHook(4)
             .Bite(data, HookSet.Powerful, BiteType.Strong)
+            .OceanType(OceanSpecies.Octopus)
             .Ocean(OceanTime.Night);
         data.Apply(29774, Patch.EchoesOfAFallenStar) // Slipsnail
             .Bait(data, 29714)
@@ -414,6 +434,7 @@ public static partial class Fish
             .Points(221)
             .MultiHook(4)
             .Bite(data, HookSet.Precise, BiteType.Weak)
+            .OceanType(OceanSpecies.Crab)
             .Ocean(OceanTime.Night);
         data.Apply(29778, Patch.EchoesOfAFallenStar) // Prowler
             .Bait(data, 29714)
@@ -444,6 +465,7 @@ public static partial class Fish
             .Points(213)
             .MultiHook(4)
             .Bite(data, HookSet.Powerful, BiteType.Legendary)
+            .OceanType(OceanSpecies.Shark)
             .Ocean(OceanTime.Sunset);
         data.Apply(29783, Patch.EchoesOfAFallenStar) // The Fallen One
             .Bait(data, 29715)
@@ -533,16 +555,20 @@ public static partial class Fish
             .Bite(data, HookSet.Precise, BiteType.Weak);
         data.Apply(30010, Patch.EchoesOfAFallenStar) // Grade 2 Artisanal Skybuilders' Cometfish
             .Bait(data, 30278)
-            .Bite(data, HookSet.Powerful, BiteType.Legendary);
+            .Bite(data, HookSet.Powerful, BiteType.Legendary)
+            .Weather(data, 133);
         data.Apply(30011, Patch.EchoesOfAFallenStar) // Grade 2 Artisanal Skybuilders' Anomalocaris
             .Bait(data, 30279)
-            .Bite(data, HookSet.Precise, BiteType.Legendary);
+            .Bite(data, HookSet.Precise, BiteType.Legendary)
+            .Weather(data, 134);
         data.Apply(30012, Patch.EchoesOfAFallenStar) // Grade 2 Artisanal Skybuilders' Rhamphorhynchus
             .Bait(data, 30280)
-            .Bite(data, HookSet.Powerful, BiteType.Legendary);
+            .Bite(data, HookSet.Powerful, BiteType.Legendary)
+            .Weather(data, 135);
         data.Apply(30013, Patch.EchoesOfAFallenStar) // Grade 2 Artisanal Skybuilders' Dragon's Soul
             .Bait(data, 30281)
-            .Bite(data, HookSet.Precise, BiteType.Legendary);
+            .Bite(data, HookSet.Precise, BiteType.Legendary)
+            .Weather(data, 136);
     }
     // @formatter:on
 }

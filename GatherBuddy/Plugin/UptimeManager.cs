@@ -133,6 +133,9 @@ public class UptimeManager : IDisposable
         if (fish.CurrentWeather.Length == 0 && fish.PreviousWeather.Length == 0)
             return TimeInterval.Invalid;
 
+        if (fish.UmbralWeather.IsUmbral)
+            return TimeInterval.Always;
+
         var wl = GatherBuddy.WeatherManager.RequestForecast(territory, fish.CurrentWeather, fish.PreviousWeather, fish.Interval, now);
         if (wl.Timestamp == TimeStamp.Epoch)
             return TimeInterval.Invalid;

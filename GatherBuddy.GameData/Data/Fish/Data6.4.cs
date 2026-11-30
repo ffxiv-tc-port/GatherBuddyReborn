@@ -58,17 +58,20 @@ public static partial class Fish
             .Bait(data, 29715)
             .Points(31)
             .MultiHook(3)
-            .Bite(data, HookSet.Precise, BiteType.Weak);
+            .Bite(data, HookSet.Precise, BiteType.Weak)
+            .OceanType(OceanSpecies.Shrimp);
         data.Apply(40522, Patch.TheDarkThrone) // Sirensong Mussel
             .Bait(data, 29714)
             .Points(11)
             .MultiHook(3)
-            .Bite(data, HookSet.Precise, BiteType.Weak);
+            .Bite(data, HookSet.Precise, BiteType.Weak)
+            .OceanType(OceanSpecies.Shellfish);
         data.Apply(40523, Patch.TheDarkThrone) // Arrowhead
             .Bait(data, 29715)
             .Points(10)
             .MultiHook(3)
-            .Bite(data, HookSet.Powerful, BiteType.Strong);
+            .Bite(data, HookSet.Powerful, BiteType.Strong)
+            .OceanType(OceanSpecies.Squid);
         data.Apply(40524, Patch.TheDarkThrone) // Deepshade Sardine
             .Bait(data, 29716)
             .Points(15)
@@ -112,18 +115,21 @@ public static partial class Fish
             .Points(51)
             .MultiHook(4)
             .Bite(data, HookSet.Precise, BiteType.Weak)
+            .OceanType(OceanSpecies.Shellfish)
             .Ocean(OceanTime.Day, OceanTime.Sunset, OceanTime.Night);
         data.Apply(40532, Patch.TheDarkThrone) // Broadhead
             .Bait(data, 29716)
             .Points(68)
             .MultiHook(4)
             .Bite(data, HookSet.Powerful, BiteType.Strong)
+            .OceanType(OceanSpecies.Squid)
             .Ocean(OceanTime.Day, OceanTime.Sunset);
         data.Apply(40533, Patch.TheDarkThrone) // Vivid Pink Shrimp
             .Bait(data, 29715)
             .Points(144)
             .MultiHook(4)
             .Bite(data, HookSet.Precise, BiteType.Weak)
+            .OceanType(OceanSpecies.Shrimp)
             .Ocean(OceanTime.Night);
         data.Apply(40534, Patch.TheDarkThrone) // Sunken Coelacanth
             .Bait(data, 29716)
@@ -177,17 +183,20 @@ public static partial class Fish
             .Bait(data, 29714)
             .Points(10)
             .MultiHook(3)
-            .Bite(data, HookSet.Precise, BiteType.Weak);
+            .Bite(data, HookSet.Precise, BiteType.Weak)
+            .OceanType(OceanSpecies.Shellfish);
         data.Apply(40543, Patch.TheDarkThrone) // Leopard Prawn
             .Bait(data, 29714)
             .Points(10)
             .MultiHook(3)
-            .Bite(data, HookSet.Precise, BiteType.Weak);
+            .Bite(data, HookSet.Precise, BiteType.Weak)
+            .OceanType(OceanSpecies.Shrimp);
         data.Apply(40544, Patch.TheDarkThrone) // Spear Squid
             .Bait(data, 29716)
             .Points(26)
             .MultiHook(3)
-            .Bite(data, HookSet.Powerful, BiteType.Strong);
+            .Bite(data, HookSet.Powerful, BiteType.Strong)
+            .OceanType(OceanSpecies.Squid);
         data.Apply(40545, Patch.TheDarkThrone) // Floating Lantern
             .Bait(data, 29716)
             .Points(37)
@@ -231,6 +240,7 @@ public static partial class Fish
             .Points(58)
             .MultiHook(4)
             .Bite(data, HookSet.Precise, BiteType.Weak)
+            .OceanType(OceanSpecies.Shrimp)
             .Ocean(OceanTime.Day, OceanTime.Sunset, OceanTime.Night);
         data.Apply(40553, Patch.TheDarkThrone) // Stingfin Trevally
             .Bait(data, 29715)
@@ -243,6 +253,7 @@ public static partial class Fish
             .Points(115)
             .MultiHook(4)
             .Bite(data, HookSet.Powerful, BiteType.Strong)
+            .OceanType(OceanSpecies.Squid)
             .Ocean(OceanTime.Day, OceanTime.Sunset, OceanTime.Night);
         data.Apply(40555, Patch.TheDarkThrone) // Mailfish
             .Bait(data, 29714)
@@ -261,6 +272,7 @@ public static partial class Fish
             .Points(83)
             .MultiHook(4)
             .Bite(data, HookSet.Precise, BiteType.Weak)
+            .OceanType(OceanSpecies.Shellfish)
             .Ocean(OceanTime.Day, OceanTime.Sunset);
         data.Apply(40558, Patch.TheDarkThrone) // Shoshitsuki
             .Bait(data, 29716)
@@ -289,7 +301,8 @@ public static partial class Fish
             .Bait(data, 29715)
             .Points(10)
             .MultiHook(3)
-            .Bite(data, HookSet.Powerful, BiteType.Strong);
+            .Bite(data, HookSet.Powerful, BiteType.Strong)
+            .OceanType(OceanSpecies.Squid);
         data.Apply(40563, Patch.TheDarkThrone) // Pinebark Flounder
             .Bait(data, 29714)
             .Points(15)
@@ -317,7 +330,8 @@ public static partial class Fish
             .Bait(data, 29714)
             .Points(33)
             .MultiHook(3)
-            .Bite(data, HookSet.Precise, BiteType.Weak);
+            .Bite(data, HookSet.Precise, BiteType.Weak)
+            .OceanType(OceanSpecies.Shrimp);
         data.Apply(40568, Patch.TheDarkThrone) // Violet Sentry
             .Bait(data, 29716)
             .Points(55)
@@ -338,12 +352,14 @@ public static partial class Fish
             .Points(81)
             .MultiHook(4)
             .Bite(data, HookSet.Powerful, BiteType.Strong)
+            .OceanType(OceanSpecies.Squid)
             .Ocean(OceanTime.Day, OceanTime.Sunset, OceanTime.Night);
         data.Apply(40572, Patch.TheDarkThrone) // Bowbarb Lobster
             .Bait(data, 29714)
             .Points(83)
             .MultiHook(4)
             .Bite(data, HookSet.Precise, BiteType.Weak)
+            .OceanType(OceanSpecies.Shrimp)
             .Ocean(OceanTime.Day, OceanTime.Sunset, OceanTime.Night);
         data.Apply(40573, Patch.TheDarkThrone) // Pitch Pickle
             .Bait(data, 29714)
@@ -386,6 +402,7 @@ public static partial class Fish
             .Points(126)
             .MultiHook(4)
             .Bite(data, HookSet.Powerful, BiteType.Strong)
+            .OceanType(OceanSpecies.Squid)
             .Ocean(OceanTime.Day, OceanTime.Sunset, OceanTime.Night);
         data.Apply(40580, Patch.TheDarkThrone) // Hells' Claw
             .Bait(data, 27590)
@@ -425,7 +442,8 @@ public static partial class Fish
             .Bait(data, 29714)
             .Points(31)
             .MultiHook(3)
-            .Bite(data, HookSet.Precise, BiteType.Weak);
+            .Bite(data, HookSet.Precise, BiteType.Weak)
+            .OceanType(OceanSpecies.Shrimp);
         data.Apply(40587, Patch.TheDarkThrone) // Brocade Carp
             .Bait(data, 29715)
             .Points(52)
@@ -451,6 +469,7 @@ public static partial class Fish
             .Points(85)
             .MultiHook(4)
             .Bite(data, HookSet.Precise, BiteType.Weak)
+            .OceanType(OceanSpecies.Shrimp)
             .Ocean(OceanTime.Day, OceanTime.Sunset, OceanTime.Night);
         data.Apply(40592, Patch.TheDarkThrone) // Yato-no-kami
             .Bait(data, 29716)
@@ -469,6 +488,7 @@ public static partial class Fish
             .Points(85)
             .MultiHook(4)
             .Bite(data, HookSet.Precise, BiteType.Weak)
+            .OceanType(OceanSpecies.Shellfish)
             .Ocean(OceanTime.Day, OceanTime.Sunset, OceanTime.Night);
         data.Apply(40595, Patch.TheDarkThrone) // Yanxian Goby
             .Bait(data, 29714)
