@@ -108,6 +108,9 @@ public partial class Interface
 
     private static void DrawFormatInput(string label, string tooltip, string oldValue, string defaultValue, Action<string> setValue)
     {
+        if (!SettingsSearch.Row(label, tooltip))
+            return;
+
         var       tmp = oldValue;
         using var id  = ImRaii.PushId(label);
 

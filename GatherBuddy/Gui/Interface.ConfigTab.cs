@@ -26,25 +26,38 @@ public partial class Interface
 
         public static void DrawSetInput(string jobName, string oldName, Action<string> setName)
         {
+            var label   = "?? Set".Loc(jobName);
+            var tooltip = "Set the name of your ?? set. Can also be the numerical id instead.".Loc(jobName.ToLowerInvariant());
+            if (!SettingsSearch.Row(label, tooltip))
+                return;
+
             var tmp = oldName;
             ImGui.SetNextItemWidth(SetInputWidth);
-            if (ImGui.InputText("?? Set".Loc(jobName), ref tmp, 15) && tmp != oldName)
+            if (ImGui.InputText(label, ref tmp, 15) && tmp != oldName)
             {
                 setName(tmp);
                 GatherBuddy.Config.Save();
             }
 
-            ImGuiUtil.HoverTooltip("Set the name of your ?? set. Can also be the numerical id instead.".Loc(jobName.ToLowerInvariant()));
+            ImGuiUtil.HoverTooltip(tooltip);
         }
 
-        private static void DrawCheckbox(string label, string description, bool oldValue, Action<bool> setter)
+        /// <returns>false＝被設定頁搜尋濾掉、什麼都沒畫（呼叫端同一行接的東西也別畫）。</returns>
+        private static bool DrawCheckbox(string label, string description, bool oldValue, Action<bool> setter)
         {
+            if (!SettingsSearch.Row(label, description))
+                return false;
+
             if (ImGuiUtil.Checkbox(label, description, oldValue, setter))
                 GatherBuddy.Config.Save();
+            return true;
         }
 
         private static void DrawChatTypeSelector(string label, string description, XivChatType currentValue, Action<XivChatType> setter)
         {
+            if (!SettingsSearch.Row(label, description))
+                return;
+
             ImGui.SetNextItemWidth(SetInputWidth);
             if (Widget.DrawChatTypeSelector(label, description, currentValue, setter))
                 GatherBuddy.Config.Save();
@@ -58,14 +71,19 @@ public partial class Interface
 
         public static void DrawGoHomeBox()
         {
-            DrawCheckbox("Go home when done".Loc(),                       "Uses the '/li auto' command to take you home when done gathering".Loc(),
-                GatherBuddy.Config.AutoGatherConfig.GoHomeWhenDone, b => GatherBuddy.Config.AutoGatherConfig.GoHomeWhenDone = b);
-            ImGui.SameLine();
-            ImGuiEx.PluginAvailabilityIndicator([new("Lifestream")]);
-            DrawCheckbox("Go home when idle".Loc(),                       "Uses the '/li auto' command to take you home when waiting for timed nodes".Loc(),
-                GatherBuddy.Config.AutoGatherConfig.GoHomeWhenIdle, b => GatherBuddy.Config.AutoGatherConfig.GoHomeWhenIdle = b);
-            ImGui.SameLine();
-            ImGuiEx.PluginAvailabilityIndicator([new("Lifestream")]);
+            if (DrawCheckbox("Go home when done".Loc(),                       "Uses the '/li auto' command to take you home when done gathering".Loc(),
+                    GatherBuddy.Config.AutoGatherConfig.GoHomeWhenDone, b => GatherBuddy.Config.AutoGatherConfig.GoHomeWhenDone = b))
+            {
+                ImGui.SameLine();
+                ImGuiEx.PluginAvailabilityIndicator([new("Lifestream")]);
+            }
+
+            if (DrawCheckbox("Go home when idle".Loc(),                       "Uses the '/li auto' command to take you home when waiting for timed nodes".Loc(),
+                    GatherBuddy.Config.AutoGatherConfig.GoHomeWhenIdle, b => GatherBuddy.Config.AutoGatherConfig.GoHomeWhenIdle = b))
+            {
+                ImGui.SameLine();
+                ImGuiEx.PluginAvailabilityIndicator([new("Lifestream")]);
+            }
         }
 
         public static void DrawUseSkillsForFallabckBox()
@@ -90,14 +108,20 @@ public partial class Interface
 
         public static void DrawCheckRetainersBox()
         {
-            DrawCheckbox("Check Retainer Inventories".Loc(), "Use Allagan Tools to check retainer inventories when doing inventory calculations".Loc(),
-                GatherBuddy.Config.AutoGatherConfig.CheckRetainers, b => GatherBuddy.Config.AutoGatherConfig.CheckRetainers = b);
+            if (!DrawCheckbox("Check Retainer Inventories".Loc(), "Use Allagan Tools to check retainer inventories when doing inventory calculations".Loc(),
+                    GatherBuddy.Config.AutoGatherConfig.CheckRetainers, b => GatherBuddy.Config.AutoGatherConfig.CheckRetainers = b))
+                return;
+
             ImGui.SameLine();
             ImGuiEx.PluginAvailabilityIndicator([new("InventoryTools", "Allagan Tools")]);
         }
 
         public static void DrawHonkVolumeSlider()
         {
+            var tooltip = "The volume of the sound played when auto-gathering shuts down because your list is complete.\nHold CTRL and click to enter custom value".Loc();
+            if (!SettingsSearch.Row("Playback Volume".Loc(), tooltip))
+                return;
+
             ImGui.SetNextItemWidth(150);
             var volume = GatherBuddy.Config.AutoGatherConfig.SoundPlaybackVolume;
             if (ImGui.DragInt("Playback Volume".Loc(), ref volume, 1, 0, 100))
@@ -112,8 +136,7 @@ public partial class Interface
             if (ImGui.IsItemDeactivatedAfterEdit())
                 GatherBuddy.Config.Save();
 
-            ImGuiUtil.HoverTooltip(
-                "The volume of the sound played when auto-gathering shuts down because your list is complete.\nHold CTRL and click to enter custom value".Loc());
+            ImGuiUtil.HoverTooltip(tooltip);
         }
 
         public static void DrawHonkModeBox()
@@ -145,40 +168,57 @@ public partial class Interface
 
         public static void DrawRepairThreshold()
         {
+            var label   = "Repair Threshold".Loc();
+            var tooltip = "The percentage of durability at which you will repair your gear.".Loc();
+            if (!SettingsSearch.Row(label, tooltip))
+                return;
+
             var tmp = GatherBuddy.Config.AutoGatherConfig.RepairThreshold;
-            if (ImGui.DragInt("Repair Threshold".Loc(), ref tmp, 1, 1, 100))
+            if (ImGui.DragInt(label, ref tmp, 1, 1, 100))
                 GatherBuddy.Config.AutoGatherConfig.RepairThreshold = tmp;
 
             if (ImGui.IsItemDeactivatedAfterEdit())
                 GatherBuddy.Config.Save();
 
-            ImGuiUtil.HoverTooltip("The percentage of durability at which you will repair your gear.".Loc());
+            ImGuiUtil.HoverTooltip(tooltip);
         }
 
         public static void DrawFishingSpotMinutes()
         {
+            var label   = "Max Fishing Spot Minutes".Loc();
+            var tooltip = "The maximum number of minutes you will fish at a fishing spot.".Loc();
+            if (!SettingsSearch.Row(label, tooltip))
+                return;
+
             var tmp = GatherBuddy.Config.AutoGatherConfig.MaxFishingSpotMinutes;
-            if (ImGui.DragInt("Max Fishing Spot Minutes".Loc(), ref tmp, 1, 1, 40))
+            if (ImGui.DragInt(label, ref tmp, 1, 1, 40))
                 GatherBuddy.Config.AutoGatherConfig.MaxFishingSpotMinutes = tmp;
 
             if (ImGui.IsItemDeactivatedAfterEdit())
                 GatherBuddy.Config.Save();
 
-            ImGuiUtil.HoverTooltip("The maximum number of minutes you will fish at a fishing spot.".Loc());
+            ImGuiUtil.HoverTooltip(tooltip);
         }
 
         public static void DrawAutoretainerBox()
         {
-            DrawCheckbox("Wait for AutoRetainer Multi-mode".Loc(), "Pause GBR automatically when AutoRetainer has retainers to process during Multi-mode".Loc(),
-                GatherBuddy.Config.AutoGatherConfig.AutoRetainerMultiMode, b => GatherBuddy.Config.AutoGatherConfig.AutoRetainerMultiMode = b);
+            if (!DrawCheckbox("Wait for AutoRetainer Multi-mode".Loc(), "Pause GBR automatically when AutoRetainer has retainers to process during Multi-mode".Loc(),
+                    GatherBuddy.Config.AutoGatherConfig.AutoRetainerMultiMode, b => GatherBuddy.Config.AutoGatherConfig.AutoRetainerMultiMode = b))
+                return;
+
             ImGui.SameLine();
             ImGuiEx.PluginAvailabilityIndicator([new ImGuiEx.RequiredPluginInfo("AutoRetainer")]);
         }
 
         public static void DrawLifestreamCommandTextInput()
         {
+            var label   = "Lifestream Command".Loc();
+            var tooltip = "The command used when idling or done gathering. DO NOT include '/li'\nBe careful when changing this, GBR does not validate this command!".Loc();
+            if (!SettingsSearch.Row(label, tooltip))
+                return;
+
             var tmp = GatherBuddy.Config.AutoGatherConfig.LifestreamCommand;
-            if (ImGui.InputText("Lifestream Command".Loc(), ref tmp, 100))
+            if (ImGui.InputText(label, ref tmp, 100))
             {
                 if (string.IsNullOrEmpty(tmp))
                     tmp = "auto";
@@ -188,17 +228,19 @@ public partial class Interface
             if (ImGui.IsItemDeactivatedAfterEdit())
                 GatherBuddy.Config.Save();
 
-            ImGuiUtil.HoverTooltip(
-                "The command used when idling or done gathering. DO NOT include '/li'\nBe careful when changing this, GBR does not validate this command!".Loc());
+            ImGuiUtil.HoverTooltip(tooltip);
         }
 
         public static void DrawFishWithAutoHookBox()
         {
-            DrawCheckbox("Fish with AutoHook".Loc(),
-                "After arriving at the fishing spot and confirming you can cast, let AutoHook cast and hook. A temporary AutoHook preset is made for the target fish and deleted afterwards, and your AutoHook settings are restored.\nIf AutoHook is missing, too old, has no data for the fish, or is paused by another plugin, GatherBuddy fishes by itself and tells you in chat.".Loc(),
-                GatherBuddy.Config.AutoGatherConfig.FishWithAutoHook, b => GatherBuddy.Config.AutoGatherConfig.FishWithAutoHook = b);
-            ImGui.SameLine();
-            ImGuiEx.PluginAvailabilityIndicator([new ImGuiEx.RequiredPluginInfo("AutoHook")]);
+            if (DrawCheckbox("Fish with AutoHook".Loc(),
+                    "After arriving at the fishing spot and confirming you can cast, let AutoHook cast and hook. A temporary AutoHook preset is made for the target fish and deleted afterwards, and your AutoHook settings are restored.\nIf AutoHook is missing, too old, has no data for the fish, or is paused by another plugin, GatherBuddy fishes by itself and tells you in chat.".Loc(),
+                    GatherBuddy.Config.AutoGatherConfig.FishWithAutoHook, b => GatherBuddy.Config.AutoGatherConfig.FishWithAutoHook = b))
+            {
+                ImGui.SameLine();
+                ImGuiEx.PluginAvailabilityIndicator([new ImGuiEx.RequiredPluginInfo("AutoHook")]);
+            }
+
             if (!GatherBuddy.Config.AutoGatherConfig.FishWithAutoHook)
                 return;
 
@@ -245,26 +287,36 @@ public partial class Interface
 
         public static void DrawTimedNodePrecog()
         {
+            var label   = "Timed Node Precognition (Seconds)".Loc();
+            var tooltip = "How far in advance of the node actually being up GBR should consider the node to be up".Loc();
+            if (!SettingsSearch.Row(label, tooltip))
+                return;
+
             var tmp = GatherBuddy.Config.AutoGatherConfig.TimedNodePrecog;
-            if (ImGui.DragInt("Timed Node Precognition (Seconds)".Loc(), ref tmp, 1, 0, 600))
+            if (ImGui.DragInt(label, ref tmp, 1, 0, 600))
                 GatherBuddy.Config.AutoGatherConfig.TimedNodePrecog = tmp;
 
             if (ImGui.IsItemDeactivatedAfterEdit())
                 GatherBuddy.Config.Save();
 
-            ImGuiUtil.HoverTooltip("How far in advance of the node actually being up GBR should consider the node to be up".Loc());
+            ImGuiUtil.HoverTooltip(tooltip);
         }
 
         public static void DrawExecutionDelay()
         {
+            var label   = "Execution delay (Milliseconds)".Loc();
+            var tooltip = "Delay executing each action by the specified amount.".Loc();
+            if (!SettingsSearch.Row(label, tooltip))
+                return;
+
             var tmp = (int)GatherBuddy.Config.AutoGatherConfig.ExecutionDelay;
-            if (ImGui.DragInt("Execution delay (Milliseconds)".Loc(), ref tmp, 1, 0, 1500))
+            if (ImGui.DragInt(label, ref tmp, 1, 0, 1500))
                 GatherBuddy.Config.AutoGatherConfig.ExecutionDelay = (uint)Math.Min(Math.Max(0, tmp), 10000);
 
             if (ImGui.IsItemDeactivatedAfterEdit())
                 GatherBuddy.Config.Save();
 
-            ImGuiUtil.HoverTooltip("Delay executing each action by the specified amount.".Loc());
+            ImGuiUtil.HoverTooltip(tooltip);
         }
 
         public static void DrawUseGivingLandOnCooldown()
@@ -275,14 +327,19 @@ public partial class Interface
 
         public static void DrawMountUpDistance()
         {
+            var label   = "Mount Up Distance".Loc();
+            var tooltip = "The distance at which you will mount up to move to a node.".Loc();
+            if (!SettingsSearch.Row(label, tooltip))
+                return;
+
             var tmp = GatherBuddy.Config.AutoGatherConfig.MountUpDistance;
-            if (ImGui.DragFloat("Mount Up Distance".Loc(), ref tmp, 0.1f, 0.1f, 100f))
+            if (ImGui.DragFloat(label, ref tmp, 0.1f, 0.1f, 100f))
                 GatherBuddy.Config.AutoGatherConfig.MountUpDistance = tmp;
 
             if (ImGui.IsItemDeactivatedAfterEdit())
                 GatherBuddy.Config.Save();
 
-            ImGuiUtil.HoverTooltip("The distance at which you will mount up to move to a node.".Loc());
+            ImGuiUtil.HoverTooltip(tooltip);
         }
 
         public static void DrawMoveWhileMounting()
@@ -293,14 +350,19 @@ public partial class Interface
 
         public static void DrawAntiStuckCooldown()
         {
+            var label   = "Anti-Stuck Cooldown".Loc();
+            var tooltip = "The time in seconds before the navigation system will reset if you are stuck.".Loc();
+            if (!SettingsSearch.Row(label, tooltip))
+                return;
+
             var tmp = GatherBuddy.Config.AutoGatherConfig.NavResetCooldown;
-            if (ImGui.DragFloat("Anti-Stuck Cooldown".Loc(), ref tmp, 0.1f, 0.1f, 10f))
+            if (ImGui.DragFloat(label, ref tmp, 0.1f, 0.1f, 10f))
                 GatherBuddy.Config.AutoGatherConfig.NavResetCooldown = tmp;
 
             if (ImGui.IsItemDeactivatedAfterEdit())
                 GatherBuddy.Config.Save();
 
-            ImGuiUtil.HoverTooltip("The time in seconds before the navigation system will reset if you are stuck.".Loc());
+            ImGuiUtil.HoverTooltip(tooltip);
         }
 
         public static void DrawForceWalkingBox()
@@ -313,14 +375,19 @@ public partial class Interface
 
         public static void DrawStuckThreshold()
         {
+            var label   = "Stuck Threshold".Loc();
+            var tooltip = "The time in seconds before the navigation system will consider you stuck.".Loc();
+            if (!SettingsSearch.Row(label, tooltip))
+                return;
+
             var tmp = GatherBuddy.Config.AutoGatherConfig.NavResetThreshold;
-            if (ImGui.DragFloat("Stuck Threshold".Loc(), ref tmp, 0.1f, 0.1f, 10f))
+            if (ImGui.DragFloat(label, ref tmp, 0.1f, 0.1f, 10f))
                 GatherBuddy.Config.AutoGatherConfig.NavResetThreshold = tmp;
 
             if (ImGui.IsItemDeactivatedAfterEdit())
                 GatherBuddy.Config.Save();
 
-            ImGuiUtil.HoverTooltip("The time in seconds before the navigation system will consider you stuck.".Loc());
+            ImGuiUtil.HoverTooltip(tooltip);
         }
 
         public static void DrawAntiStuckSettings()
@@ -344,70 +411,93 @@ public partial class Interface
             if (config.EscalationEnabled)
             {
                 ImGui.Indent();
-                var failures = config.EscalationAfterFails;
-                ImGui.SetNextItemWidth(SetInputWidth);
-                if (ImGui.SliderInt("Recovery Failures".Loc(), ref failures, 1, 10))
+                var failuresTip = "How many local recoveries must fire before escalation is allowed at all.".Loc();
+                if (SettingsSearch.Row("Recovery Failures".Loc(), failuresTip))
                 {
-                    config.EscalationAfterFails = Math.Clamp(failures, 1, 10);
-                    GatherBuddy.Config.Save();
-                }
-
-                ImGuiUtil.HoverTooltip("How many local recoveries must fire before escalation is allowed at all.".Loc());
-
-                var radius = config.AreaRadius;
-                ImGui.SetNextItemWidth(SetInputWidth);
-                if (ImGui.SliderFloat("Stagnation Radius".Loc(), ref radius, 10, 100, "%.0f yalms"))
-                {
-                    config.AreaRadius = Math.Clamp(radius, 10, 100);
-                    GatherBuddy.Config.Save();
-                }
-
-                ImGuiUtil.HoverTooltip("Leaving a circle of this radius counts as real progress and cancels the escalation.".Loc());
-
-                var seconds = config.AreaTimeSeconds;
-                ImGui.SetNextItemWidth(SetInputWidth);
-                if (ImGui.SliderInt("Stagnation Time (seconds)".Loc(), ref seconds, 30, 600))
-                {
-                    config.AreaTimeSeconds = Math.Clamp(seconds, 30, 600);
-                    GatherBuddy.Config.Save();
-                }
-
-                var action = (int)config.DrasticAction;
-                var actions = new[]
-                {
-                    "Do nothing".Loc(),
-                    "Force one unstuck movement".Loc(),
-                    "Stop auto-gather".Loc(),
-                };
-                ImGui.SetNextItemWidth(SetInputWidth * 1.5f);
-                if (ImGui.Combo("Escalation Action".Loc(), ref action, actions, actions.Length))
-                {
-                    config.DrasticAction = (AutoGatherConfig.PositionUnstuckAction)action;
-                    GatherBuddy.Config.Save();
-                }
-
-                ImGuiUtil.HoverTooltip("What to do once the character has been stuck in the same area for the configured time.".Loc());
-
-                if (ImGui.TreeNodeEx("Advanced##AntiStuckAdvanced".Loc()))
-                {
-                    var cooldown = config.DrasticCooldownSeconds;
+                    var failures = config.EscalationAfterFails;
                     ImGui.SetNextItemWidth(SetInputWidth);
-                    if (ImGui.SliderInt("Escalation Cooldown (seconds)".Loc(), ref cooldown, 60, 1800))
+                    if (ImGui.SliderInt("Recovery Failures".Loc(), ref failures, 1, 10))
                     {
-                        config.DrasticCooldownSeconds = Math.Clamp(cooldown, 60, 1800);
+                        config.EscalationAfterFails = Math.Clamp(failures, 1, 10);
                         GatherBuddy.Config.Save();
                     }
 
-                    var maximum = config.MaxDrasticPerSession;
+                    ImGuiUtil.HoverTooltip(failuresTip);
+                }
+
+                var radiusTip = "Leaving a circle of this radius counts as real progress and cancels the escalation.".Loc();
+                if (SettingsSearch.Row("Stagnation Radius".Loc(), radiusTip))
+                {
+                    var radius = config.AreaRadius;
                     ImGui.SetNextItemWidth(SetInputWidth);
-                    if (ImGui.SliderInt("Max Escalations Per Session".Loc(), ref maximum, 1, 10))
+                    if (ImGui.SliderFloat("Stagnation Radius".Loc(), ref radius, 10, 100, "%.0f yalms"))
                     {
-                        config.MaxDrasticPerSession = Math.Clamp(maximum, 1, 10);
+                        config.AreaRadius = Math.Clamp(radius, 10, 100);
                         GatherBuddy.Config.Save();
                     }
 
-                    ImGuiUtil.HoverTooltip("The budget is replenished every time auto-gather is turned on again.".Loc());
-                    ImGui.TreePop();
+                    ImGuiUtil.HoverTooltip(radiusTip);
+                }
+
+                if (SettingsSearch.Row("Stagnation Time (seconds)".Loc()))
+                {
+                    var seconds = config.AreaTimeSeconds;
+                    ImGui.SetNextItemWidth(SetInputWidth);
+                    if (ImGui.SliderInt("Stagnation Time (seconds)".Loc(), ref seconds, 30, 600))
+                    {
+                        config.AreaTimeSeconds = Math.Clamp(seconds, 30, 600);
+                        GatherBuddy.Config.Save();
+                    }
+                }
+
+                var actionTip = "What to do once the character has been stuck in the same area for the configured time.".Loc();
+                if (SettingsSearch.Row("Escalation Action".Loc(), actionTip))
+                {
+                    var action = (int)config.DrasticAction;
+                    var actions = new[]
+                    {
+                        "Do nothing".Loc(),
+                        "Force one unstuck movement".Loc(),
+                        "Stop auto-gather".Loc(),
+                    };
+                    ImGui.SetNextItemWidth(SetInputWidth * 1.5f);
+                    if (ImGui.Combo("Escalation Action".Loc(), ref action, actions, actions.Length))
+                    {
+                        config.DrasticAction = (AutoGatherConfig.PositionUnstuckAction)action;
+                        GatherBuddy.Config.Save();
+                    }
+
+                    ImGuiUtil.HoverTooltip(actionTip);
+                }
+
+                if (SettingsSearch.Group("Advanced##AntiStuckAdvanced".Loc()))
+                {
+                    if (SettingsSearch.Row("Escalation Cooldown (seconds)".Loc()))
+                    {
+                        var cooldown = config.DrasticCooldownSeconds;
+                        ImGui.SetNextItemWidth(SetInputWidth);
+                        if (ImGui.SliderInt("Escalation Cooldown (seconds)".Loc(), ref cooldown, 60, 1800))
+                        {
+                            config.DrasticCooldownSeconds = Math.Clamp(cooldown, 60, 1800);
+                            GatherBuddy.Config.Save();
+                        }
+                    }
+
+                    var maximumTip = "The budget is replenished every time auto-gather is turned on again.".Loc();
+                    if (SettingsSearch.Row("Max Escalations Per Session".Loc(), maximumTip))
+                    {
+                        var maximum = config.MaxDrasticPerSession;
+                        ImGui.SetNextItemWidth(SetInputWidth);
+                        if (ImGui.SliderInt("Max Escalations Per Session".Loc(), ref maximum, 1, 10))
+                        {
+                            config.MaxDrasticPerSession = Math.Clamp(maximum, 1, 10);
+                            GatherBuddy.Config.Save();
+                        }
+
+                        ImGuiUtil.HoverTooltip(maximumTip);
+                    }
+
+                    SettingsSearch.EndGroup();
                 }
 
                 ImGui.Unindent();
@@ -418,11 +508,16 @@ public partial class Interface
 
         public static void DrawSortingMethodCombo()
         {
+            var label   = "Item Sorting Method".Loc();
+            var tooltip = "What method to use when sorting items internally".Loc();
+            if (!SettingsSearch.Row(label, tooltip))
+                return;
+
             var v = GatherBuddy.Config.AutoGatherConfig.SortingMethod;
             ImGui.SetNextItemWidth(SetInputWidth);
 
-            using var combo = ImRaii.Combo("Item Sorting Method".Loc(), v.ToString());
-            ImGuiUtil.HoverTooltip("What method to use when sorting items internally".Loc());
+            using var combo = ImRaii.Combo(label, v.ToString());
+            ImGuiUtil.HoverTooltip(tooltip);
             if (!combo)
                 return;
 
@@ -468,6 +563,9 @@ public partial class Interface
         public static void DrawRespectEscapeBox()
         {
             var note  = "This option currently has no effect: pressing Escape while the main window is focused always closes it.".Loc();
+            if (!SettingsSearch.Row("Escape Closes Main Window".Loc(), note, "(No effect)".Loc()))
+                return;
+
             var value = GatherBuddy.Config.CloseOnEscape;
             ImGui.BeginDisabled();
             ImGui.Checkbox("Escape Closes Main Window".Loc(), ref value);
@@ -560,14 +658,18 @@ public partial class Interface
 
         public static void DrawPreferredJobSelect()
         {
+            var label = "Preferred Job".Loc();
+            var tooltip = ("Choose your job preference when gathering items that can be gathered by miners as well as botanists.\n"
+              + "This effectively turns the regular gather command to /gathermin or /gatherbtn when an item can be gathered by both, "
+              + "ignoring the other options even on successive tries.").Loc();
+            if (!SettingsSearch.Row(label, tooltip))
+                return;
+
             var v       = GatherBuddy.Config.PreferredGatheringType;
             var current = v == GatheringType.Multiple ? "No Preference".Loc() : v.ToString();
             ImGui.SetNextItemWidth(SetInputWidth);
-            using var combo = ImRaii.Combo("Preferred Job".Loc(), current);
-            ImGuiUtil.HoverTooltip(
-                ("Choose your job preference when gathering items that can be gathered by miners as well as botanists.\n"
-              + "This effectively turns the regular gather command to /gathermin or /gatherbtn when an item can be gathered by both, "
-              + "ignoring the other options even on successive tries.").Loc());
+            using var combo = ImRaii.Combo(label, current);
+            ImGuiUtil.HoverTooltip(tooltip);
             if (!combo)
                 return;
 
@@ -624,6 +726,9 @@ public partial class Interface
 
         private static void DrawAlarmPicker(string label, string description, Sounds current, Action<Sounds> setter)
         {
+            if (!SettingsSearch.Row(label, description))
+                return;
+
             var cur = (int)current;
             ImGui.SetNextItemWidth(90 * ImGuiHelpers.GlobalScale);
             if (ImGui.Combo(label, ref cur, AlarmCache.SoundIdNames))
@@ -682,16 +787,21 @@ public partial class Interface
         
         public static void DrawFishTimerScale()
         {
+            var label = "Fish Timer Bite Time Scale".Loc();
+            var tooltip = ("The fishing timer window bite times are scaled to this value.\n"
+              + "If your bite time exceeds the value, the progress bar and bite windows will not be displayed.\n"
+              + "You should probably keep this as high as your highest bite window and as low as possible. About 40 seconds is usually enough.").Loc();
+            if (!SettingsSearch.Row(label, tooltip))
+                return;
+
             var value = GatherBuddy.Config.FishTimerScale / 1000f;
             ImGui.SetNextItemWidth(SetInputWidth);
-            var ret = ImGui.DragFloat("Fish Timer Bite Time Scale".Loc(), ref value, 0.1f, FishRecord.MinBiteTime / 500f,
+            var ret = ImGui.DragFloat(label, ref value, 0.1f, FishRecord.MinBiteTime / 500f,
                 FishRecord.MaxBiteTime / 1000f,
                 "%2.3f Seconds".Loc());
             var deactivated = ImGui.IsItemDeactivatedAfterEdit();
 
-            ImGuiUtil.HoverTooltip(("The fishing timer window bite times are scaled to this value.\n"
-              + "If your bite time exceeds the value, the progress bar and bite windows will not be displayed.\n"
-              + "You should probably keep this as high as your highest bite window and as low as possible. About 40 seconds is usually enough.").Loc());
+            ImGuiUtil.HoverTooltip(tooltip);
 
             if (ret)
             {
@@ -706,12 +816,17 @@ public partial class Interface
 
         public static void DrawFishTimerIntervals()
         {
+            var label = "Fish Timer Interval Separators".Loc();
+            var tooltip = ("The fishing timer window can show a number of interval lines and corresponding seconds between 0 and 16.\n"
+              + "Set to 0 to turn this feature off.").Loc();
+            if (!SettingsSearch.Row(label, tooltip))
+                return;
+
             int value = GatherBuddy.Config.ShowSecondIntervals;
             ImGui.SetNextItemWidth(SetInputWidth);
-            var ret         = ImGui.DragInt("Fish Timer Interval Separators".Loc(), ref value, 0.01f, 0, 16);
+            var ret         = ImGui.DragInt(label, ref value, 0.01f, 0, 16);
             var deactivated = ImGui.IsItemDeactivatedAfterEdit();
-            ImGuiUtil.HoverTooltip(("The fishing timer window can show a number of interval lines and corresponding seconds between 0 and 16.\n"
-              + "Set to 0 to turn this feature off.").Loc());
+            ImGuiUtil.HoverTooltip(tooltip);
             if (ret)
             {
                 var newValue = (byte)Math.Clamp(value, 0, 16);
@@ -725,12 +840,17 @@ public partial class Interface
 
         public static void DrawFishTimerIntervalsRounding()
         {
+            var label = "Fish Timer Interval Rounding".Loc();
+            var tooltip = ("Round the displayed second value to this number of digits past the decimal. \n"
+                + "Set to 0 to display only whole numbers.").Loc();
+            if (!SettingsSearch.Row(label, tooltip))
+                return;
+
             var value = GatherBuddy.Config.SecondIntervalsRounding;
             ImGui.SetNextItemWidth(SetInputWidth);
-            var ret         = ImGui.DragInt("Fish Timer Interval Rounding".Loc(), ref value, 0.01f, 0, 3);
+            var ret         = ImGui.DragInt(label, ref value, 0.01f, 0, 3);
             var deactivated = ImGui.IsItemDeactivatedAfterEdit();
-            ImGuiUtil.HoverTooltip(("Round the displayed second value to this number of digits past the decimal. \n"
-                + "Set to 0 to display only whole numbers.").Loc());
+            ImGuiUtil.HoverTooltip(tooltip);
             if (ret)
             {
                 var newValue = (byte)Math.Clamp(value, 0, 3);
@@ -825,6 +945,8 @@ public partial class Interface
         {
             if (!GatherBuddy.Config.FixNamesOnPosition)
                 return;
+            if (!SettingsSearch.Row("Fish Name Position Percentage".Loc()))
+                return;
 
             var tmp = (int)GatherBuddy.Config.FixNamesPercentage;
             ImGui.SetNextItemWidth(SetInputWidth);
@@ -895,8 +1017,13 @@ public partial class Interface
             if (!GatherBuddy.Config.OnlyShowGatherWindowHoldingKey)
                 return;
 
+            var label   = "Hotkey to Hold".Loc();
+            var tooltip = "Set the hotkey to hold to keep the window visible.".Loc();
+            if (!SettingsSearch.Row(label, tooltip))
+                return;
+
             ImGui.SetNextItemWidth(SetInputWidth);
-            Widget.KeySelector("Hotkey to Hold".Loc(), "Set the hotkey to hold to keep the window visible.".Loc(),
+            Widget.KeySelector(label, tooltip,
                 GatherBuddy.Config.GatherWindowHoldKey,
                 k => GatherBuddy.Config.GatherWindowHoldKey = k, Configuration.ValidKeys);
         }
@@ -909,14 +1036,24 @@ public partial class Interface
 
         public static void DrawGatherWindowHotkeyInput()
         {
-            if (Widget.ModifiableKeySelector("Hotkey to Open Gather Window".Loc(), "Set a hotkey to open the Gather Window.".Loc(), SetInputWidth,
+            var label   = "Hotkey to Open Gather Window".Loc();
+            var tooltip = "Set a hotkey to open the Gather Window.".Loc();
+            if (!SettingsSearch.Row(label, tooltip))
+                return;
+
+            if (Widget.ModifiableKeySelector(label, tooltip, SetInputWidth,
                     GatherBuddy.Config.GatherWindowHotkey, k => GatherBuddy.Config.GatherWindowHotkey = k, Configuration.ValidKeys))
                 GatherBuddy.Config.Save();
         }
 
         public static void DrawMainInterfaceHotkeyInput()
         {
-            if (Widget.ModifiableKeySelector("Hotkey to Open Main Interface".Loc(), "Set a hotkey to open the main GatherBuddy interface.".Loc(),
+            var label   = "Hotkey to Open Main Interface".Loc();
+            var tooltip = "Set a hotkey to open the main GatherBuddy interface.".Loc();
+            if (!SettingsSearch.Row(label, tooltip))
+                return;
+
+            if (Widget.ModifiableKeySelector(label, tooltip,
                     SetInputWidth,
                     GatherBuddy.Config.MainInterfaceHotkey, k => GatherBuddy.Config.MainInterfaceHotkey = k, Configuration.ValidKeys))
                 GatherBuddy.Config.Save();
@@ -925,9 +1062,13 @@ public partial class Interface
 
         public static void DrawGatherWindowDeleteModifierInput()
         {
+            var label   = "Modifier to Delete Items on Right-Click".Loc();
+            var tooltip = "Set the modifier key to be used while right-clicking items in the gather window to delete them.".Loc();
+            if (!SettingsSearch.Row(label, tooltip))
+                return;
+
             ImGui.SetNextItemWidth(SetInputWidth);
-            if (Widget.ModifierSelector("Modifier to Delete Items on Right-Click".Loc(),
-                    "Set the modifier key to be used while right-clicking items in the gather window to delete them.".Loc(),
+            if (Widget.ModifierSelector(label, tooltip,
                     GatherBuddy.Config.GatherWindowDeleteModifier, k => GatherBuddy.Config.GatherWindowDeleteModifier = k))
                 GatherBuddy.Config.Save();
         }
@@ -935,20 +1076,25 @@ public partial class Interface
 
         public static void DrawAetherytePreference()
         {
+            var cheaper = "Prefer Cheaper Aetherytes".Loc();
+            var shorter = "Prefer Less Travel Time".Loc();
+            var tooltip = ("Specify whether you prefer aetherytes that are closer to your target (less travel time)"
+              + " or aetherytes that are cheaper to teleport to when scanning through all available nodes for an item."
+              + " Only matters if the item is not timed and has multiple sources.").Loc();
+            if (!SettingsSearch.Row(cheaper, tooltip, shorter))
+                return;
+
             var tmp     = GatherBuddy.Config.AetherytePreference == AetherytePreference.Cost;
             var oldPref = GatherBuddy.Config.AetherytePreference;
-            if (ImGui.RadioButton("Prefer Cheaper Aetherytes".Loc(), tmp))
+            if (ImGui.RadioButton(cheaper, tmp))
                 GatherBuddy.Config.AetherytePreference = AetherytePreference.Cost;
             var hovered = ImGui.IsItemHovered();
             ImGui.SameLine();
-            if (ImGui.RadioButton("Prefer Less Travel Time".Loc(), !tmp))
+            if (ImGui.RadioButton(shorter, !tmp))
                 GatherBuddy.Config.AetherytePreference = AetherytePreference.Distance;
             hovered |= ImGui.IsItemHovered();
             if (hovered)
-                ImGui.SetTooltip(
-                    ("Specify whether you prefer aetherytes that are closer to your target (less travel time)"
-                  + " or aetherytes that are cheaper to teleport to when scanning through all available nodes for an item."
-                  + " Only matters if the item is not timed and has multiple sources.").Loc());
+                ImGui.SetTooltip(tooltip);
 
             if (oldPref != GatherBuddy.Config.AetherytePreference)
             {
@@ -984,189 +1130,22 @@ public partial class Interface
         if (!tab)
             return;
 
+        SettingsSearch.DrawBox();
         using var child = ImRaii.Child("ConfigTab");
         if (!child)
             return;
 
-        if (ImGui.CollapsingHeader("Auto-Gather".Loc()))
+        SettingsSearch.BeginPage();
+        try
         {
-            if (ImGui.TreeNodeEx("General".Loc() + "##autoGeneral"))
-            {
-                ConfigFunctions.DrawHonkModeBox();
-                ConfigFunctions.DrawHonkVolumeSlider();
-                ConfigFunctions.DrawStopNotifyBox();
-                ConfigFunctions.DrawTataruPraiseBox();
-                ConfigFunctions.DrawAutoResumeAfterReloadBox();
-                AutoGatherUI.DrawMountSelector();
-                ConfigFunctions.DrawMountUpDistance();
-                ConfigFunctions.DrawMoveWhileMounting();
-                ConfigFunctions.DrawSortingMethodCombo();
-                ConfigFunctions.DrawUseGivingLandOnCooldown();
-                ConfigFunctions.DrawGoHomeBox();
-                ConfigFunctions.DrawUseSkillsForFallabckBox();
-                ConfigFunctions.DrawAbandonNodesBox();
-                ConfigFunctions.DrawFinishTimedNodesBox();
-                ConfigFunctions.DrawCheckRetainersBox();
-                ConfigFunctions.DrawSneakBeforeFishingBox();
-                ConfigFunctions.DrawFishWithAutoHookBox();
-                ConfigFunctions.DrawAlwaysMapsBox();
-                ImGui.TreePop();
-            }
-
-            if (ImGui.TreeNodeEx("Advanced".Loc()))
-            {
-                ConfigFunctions.DrawAutoGatherBox();
-                ConfigFunctions.DrawUseFlagBox();
-                ConfigFunctions.DrawUseNavigationBox();
-                ConfigFunctions.DrawForceWalkingBox();
-                ConfigFunctions.DrawRepairBox();
-                ConfigFunctions.DrawAutoretainerBox();
-                if (GatherBuddy.Config.AutoGatherConfig.DoRepair)
-                {
-                    ConfigFunctions.DrawRepairThreshold();
-                }
-
-                ConfigFunctions.DrawFishingSpotMinutes();
-                ConfigFunctions.DrawMaterialExtraction();
-                ConfigFunctions.DrawAetherialReduction();
-                ConfigFunctions.DrawLifestreamCommandTextInput();
-                ConfigFunctions.DrawAntiStuckCooldown();
-                ConfigFunctions.DrawStuckThreshold();
-                ConfigFunctions.DrawAntiStuckSettings();
-                ConfigFunctions.DrawTimedNodePrecog();
-                ConfigFunctions.DrawExecutionDelay();
-                ImGui.TreePop();
-            }
+            DrawSearchableConfigSections();
+        }
+        finally
+        {
+            SettingsSearch.EndPage();
         }
 
-        if (ImGui.CollapsingHeader("General".Loc()))
-        {
-            if (ImGui.TreeNodeEx("Gather Command".Loc()))
-            {
-                ConfigFunctions.DrawPreferredJobSelect();
-                ConfigFunctions.DrawGearChangeBox();
-                ConfigFunctions.DrawTeleportBox();
-                ConfigFunctions.DrawMapOpenBox();
-                ConfigFunctions.DrawPlaceMarkerBox();
-                ConfigFunctions.DrawPlaceWaymarkBox();
-                ConfigFunctions.DrawAetherytePreference();
-                ConfigFunctions.DrawSkipTeleportBox();
-                ConfigFunctions.DrawContextMenuBox();
-                ImGui.TreePop();
-            }
-
-            if (ImGui.TreeNodeEx("Set Names".Loc()))
-            {
-                ConfigFunctions.DrawSetInput("Miner".Loc(),    GatherBuddy.Config.MinerSetName,    s => GatherBuddy.Config.MinerSetName    = s);
-                ConfigFunctions.DrawSetInput("Botanist".Loc(), GatherBuddy.Config.BotanistSetName, s => GatherBuddy.Config.BotanistSetName = s);
-                ConfigFunctions.DrawSetInput("Fisher".Loc(),   GatherBuddy.Config.FisherSetName,   s => GatherBuddy.Config.FisherSetName   = s);
-                ImGui.TreePop();
-            }
-
-            if (ImGui.TreeNodeEx("Alarms".Loc()))
-            {
-                ConfigFunctions.DrawAlarmToggle();
-                ConfigFunctions.DrawAlarmsInDutyToggle();
-                ConfigFunctions.DrawAlarmsOnlyWhenLoggedInToggle();
-                ConfigFunctions.DrawWeatherAlarmPicker();
-                ConfigFunctions.DrawHourAlarmPicker();
-                ImGui.TreePop();
-            }
-
-            if (ImGui.TreeNodeEx("Messages".Loc()))
-            {
-                ConfigFunctions.DrawPrintTypeSelector();
-                ConfigFunctions.DrawErrorTypeSelector();
-                ConfigFunctions.DrawMapMarkerPrintBox();
-                ConfigFunctions.DrawPrintUptimesBox();
-                ConfigFunctions.DrawPrintClipboardBox();
-                ConfigFunctions.DrawAlarmFormatInput();
-                ConfigFunctions.DrawIdentifiedGatherableFormatInput();
-                ImGui.TreePop();
-            }
-
-            ImGui.NewLine();
-        }
-
-        if (ImGui.CollapsingHeader("Interface".Loc()))
-        {
-            if (ImGui.TreeNodeEx("Config Window".Loc()))
-            {
-                ConfigFunctions._base = this;
-                ConfigFunctions.DrawOpenOnStartBox();
-                ConfigFunctions.DrawRespectEscapeBox();
-                ConfigFunctions.DrawLockPositionBox();
-                ConfigFunctions.DrawLockResizeBox();
-                ConfigFunctions.DrawWeatherTabNamesBox();
-                ConfigFunctions.DrawShowStatusLineBox();
-                ConfigFunctions.DrawHideClippyBox();
-                ConfigFunctions.DrawMainInterfaceHotkeyInput();
-                ImGui.TreePop();
-            }
-
-            if (ImGui.TreeNodeEx("Fish Timer".Loc()))
-            {
-                ConfigFunctions.DrawKeepRecordsBox();
-                ConfigFunctions.DrawShowLocalTimeInRecordsBox();
-                ConfigFunctions.DrawFishTimerBox();
-                ConfigFunctions.DrawFishTimerEditBox();
-                ConfigFunctions.DrawFishTimerClickthroughBox();
-                ConfigFunctions.DrawFishTimerHideBox();
-                ConfigFunctions.DrawFishTimerHideBox2();
-                ConfigFunctions.DrawFishTimerUptimesBox();
-                ConfigFunctions.DrawFishTimerScale();
-                ConfigFunctions.DrawFishTimerIntervals();
-                ConfigFunctions.DrawFishTimerIntervalsRounding();
-                ConfigFunctions.DrawHideFishPopupBox();
-                ConfigFunctions.DrawCollectableHintPopupBox();
-                ConfigFunctions.DrawDoubleHookHintPopupBox();
-                ConfigFunctions.DrawOceanTypeHintPopupBox();
-                ImGui.TreePop();
-            }
-
-            if (ImGui.TreeNodeEx("Fish Stats [Testing]".Loc()))
-            {
-                ConfigFunctions.DrawEnableFishStats();
-                ConfigFunctions.DrawEnableReportTime();
-                ConfigFunctions.DrawEnableReportSize();
-                ConfigFunctions.DrawEnableReportMulti();
-                ConfigFunctions.DrawEnableGraphs();
-                ImGui.TreePop();
-            }
-
-            if (ImGui.TreeNodeEx("Gather Window".Loc()))
-            {
-                ConfigFunctions.DrawShowGatherWindowBox();
-                ConfigFunctions.DrawGatherWindowAnchorBox();
-                ConfigFunctions.DrawGatherWindowTimersBox();
-                ConfigFunctions.DrawGatherWindowAlarmsBox();
-                ConfigFunctions.DrawSortGatherWindowBox();
-                ConfigFunctions.DrawGatherWindowShowOnlyAvailableBox();
-                ConfigFunctions.DrawHideGatherWindowCompletedItemsBox();
-                ConfigFunctions.DrawHideGatherWindowInDutyBox();
-                ConfigFunctions.DrawGatherWindowHoldKey();
-                ConfigFunctions.DrawGatherWindowLockBox();
-                ConfigFunctions.DrawGatherWindowHotkeyInput();
-                ConfigFunctions.DrawGatherWindowDeleteModifierInput();
-                ImGui.TreePop();
-            }
-
-            if (ImGui.TreeNodeEx("Spearfishing Helper".Loc()))
-            {
-                ConfigFunctions.DrawSpearfishHelperBox();
-                ConfigFunctions.DrawSpearfishNamesBox();
-                ConfigFunctions.DrawSpearfishSpeedBox();
-                ConfigFunctions.DrawAvailableSpearfishBox();
-                ConfigFunctions.DrawSpearfishIconsAsTextBox();
-                ConfigFunctions.DrawSpearfishCenterLineBox();
-                ConfigFunctions.DrawSpearfishFishNameFixed();
-                ConfigFunctions.DrawSpearfishFishNamePercentage();
-                ImGui.TreePop();
-            }
-
-            ImGui.NewLine();
-        }
-
+        // 顏色整節刻意不參與搜尋：搜尋時照原樣留在最後、開合照使用者的。
         if (ImGui.CollapsingHeader("Colors".Loc()))
         {
             foreach (var color in Enum.GetValues<ColorId>())
@@ -1193,6 +1172,196 @@ public partial class Interface
                 GatherBuddy.Config.SeColorAlarm = idx;
 
             ImGui.NewLine();
+        }
+    }
+
+    /// <summary>可搜尋的各節。每個 Section／Group 回 true 時都要配對應的 End。</summary>
+    private void DrawSearchableConfigSections()
+    {
+        if (SettingsSearch.Section("Auto-Gather".Loc()))
+        {
+            if (SettingsSearch.Group("General".Loc() + "##autoGeneral"))
+            {
+                ConfigFunctions.DrawHonkModeBox();
+                ConfigFunctions.DrawHonkVolumeSlider();
+                ConfigFunctions.DrawStopNotifyBox();
+                ConfigFunctions.DrawTataruPraiseBox();
+                ConfigFunctions.DrawAutoResumeAfterReloadBox();
+                if (SettingsSearch.Row("Select Mount".Loc()))
+                    AutoGatherUI.DrawMountSelector();
+                ConfigFunctions.DrawMountUpDistance();
+                ConfigFunctions.DrawMoveWhileMounting();
+                ConfigFunctions.DrawSortingMethodCombo();
+                ConfigFunctions.DrawUseGivingLandOnCooldown();
+                ConfigFunctions.DrawGoHomeBox();
+                ConfigFunctions.DrawUseSkillsForFallabckBox();
+                ConfigFunctions.DrawAbandonNodesBox();
+                ConfigFunctions.DrawFinishTimedNodesBox();
+                ConfigFunctions.DrawCheckRetainersBox();
+                ConfigFunctions.DrawSneakBeforeFishingBox();
+                ConfigFunctions.DrawFishWithAutoHookBox();
+                ConfigFunctions.DrawAlwaysMapsBox();
+                SettingsSearch.EndGroup();
+            }
+
+            if (SettingsSearch.Group("Advanced".Loc()))
+            {
+                ConfigFunctions.DrawAutoGatherBox();
+                ConfigFunctions.DrawUseFlagBox();
+                ConfigFunctions.DrawUseNavigationBox();
+                ConfigFunctions.DrawForceWalkingBox();
+                ConfigFunctions.DrawRepairBox();
+                ConfigFunctions.DrawAutoretainerBox();
+                if (GatherBuddy.Config.AutoGatherConfig.DoRepair)
+                {
+                    ConfigFunctions.DrawRepairThreshold();
+                }
+
+                ConfigFunctions.DrawFishingSpotMinutes();
+                ConfigFunctions.DrawMaterialExtraction();
+                ConfigFunctions.DrawAetherialReduction();
+                ConfigFunctions.DrawLifestreamCommandTextInput();
+                ConfigFunctions.DrawAntiStuckCooldown();
+                ConfigFunctions.DrawStuckThreshold();
+                ConfigFunctions.DrawAntiStuckSettings();
+                ConfigFunctions.DrawTimedNodePrecog();
+                ConfigFunctions.DrawExecutionDelay();
+                SettingsSearch.EndGroup();
+            }
+
+            SettingsSearch.EndSection();
+        }
+
+        if (SettingsSearch.Section("General".Loc()))
+        {
+            if (SettingsSearch.Group("Gather Command".Loc()))
+            {
+                ConfigFunctions.DrawPreferredJobSelect();
+                ConfigFunctions.DrawGearChangeBox();
+                ConfigFunctions.DrawTeleportBox();
+                ConfigFunctions.DrawMapOpenBox();
+                ConfigFunctions.DrawPlaceMarkerBox();
+                ConfigFunctions.DrawPlaceWaymarkBox();
+                ConfigFunctions.DrawAetherytePreference();
+                ConfigFunctions.DrawSkipTeleportBox();
+                ConfigFunctions.DrawContextMenuBox();
+                SettingsSearch.EndGroup();
+            }
+
+            if (SettingsSearch.Group("Set Names".Loc()))
+            {
+                ConfigFunctions.DrawSetInput("Miner".Loc(),    GatherBuddy.Config.MinerSetName,    s => GatherBuddy.Config.MinerSetName    = s);
+                ConfigFunctions.DrawSetInput("Botanist".Loc(), GatherBuddy.Config.BotanistSetName, s => GatherBuddy.Config.BotanistSetName = s);
+                ConfigFunctions.DrawSetInput("Fisher".Loc(),   GatherBuddy.Config.FisherSetName,   s => GatherBuddy.Config.FisherSetName   = s);
+                SettingsSearch.EndGroup();
+            }
+
+            if (SettingsSearch.Group("Alarms".Loc()))
+            {
+                ConfigFunctions.DrawAlarmToggle();
+                ConfigFunctions.DrawAlarmsInDutyToggle();
+                ConfigFunctions.DrawAlarmsOnlyWhenLoggedInToggle();
+                ConfigFunctions.DrawWeatherAlarmPicker();
+                ConfigFunctions.DrawHourAlarmPicker();
+                SettingsSearch.EndGroup();
+            }
+
+            if (SettingsSearch.Group("Messages".Loc()))
+            {
+                ConfigFunctions.DrawPrintTypeSelector();
+                ConfigFunctions.DrawErrorTypeSelector();
+                ConfigFunctions.DrawMapMarkerPrintBox();
+                ConfigFunctions.DrawPrintUptimesBox();
+                ConfigFunctions.DrawPrintClipboardBox();
+                ConfigFunctions.DrawAlarmFormatInput();
+                ConfigFunctions.DrawIdentifiedGatherableFormatInput();
+                SettingsSearch.EndGroup();
+            }
+
+            if (SettingsSearch.HeaderShown)
+                ImGui.NewLine();
+            SettingsSearch.EndSection();
+        }
+
+        if (SettingsSearch.Section("Interface".Loc()))
+        {
+            if (SettingsSearch.Group("Config Window".Loc()))
+            {
+                ConfigFunctions._base = this;
+                ConfigFunctions.DrawOpenOnStartBox();
+                ConfigFunctions.DrawRespectEscapeBox();
+                ConfigFunctions.DrawLockPositionBox();
+                ConfigFunctions.DrawLockResizeBox();
+                ConfigFunctions.DrawWeatherTabNamesBox();
+                ConfigFunctions.DrawShowStatusLineBox();
+                ConfigFunctions.DrawHideClippyBox();
+                ConfigFunctions.DrawMainInterfaceHotkeyInput();
+                SettingsSearch.EndGroup();
+            }
+
+            if (SettingsSearch.Group("Fish Timer".Loc()))
+            {
+                ConfigFunctions.DrawKeepRecordsBox();
+                ConfigFunctions.DrawShowLocalTimeInRecordsBox();
+                ConfigFunctions.DrawFishTimerBox();
+                ConfigFunctions.DrawFishTimerEditBox();
+                ConfigFunctions.DrawFishTimerClickthroughBox();
+                ConfigFunctions.DrawFishTimerHideBox();
+                ConfigFunctions.DrawFishTimerHideBox2();
+                ConfigFunctions.DrawFishTimerUptimesBox();
+                ConfigFunctions.DrawFishTimerScale();
+                ConfigFunctions.DrawFishTimerIntervals();
+                ConfigFunctions.DrawFishTimerIntervalsRounding();
+                ConfigFunctions.DrawHideFishPopupBox();
+                ConfigFunctions.DrawCollectableHintPopupBox();
+                ConfigFunctions.DrawDoubleHookHintPopupBox();
+                ConfigFunctions.DrawOceanTypeHintPopupBox();
+                SettingsSearch.EndGroup();
+            }
+
+            if (SettingsSearch.Group("Fish Stats [Testing]".Loc()))
+            {
+                ConfigFunctions.DrawEnableFishStats();
+                ConfigFunctions.DrawEnableReportTime();
+                ConfigFunctions.DrawEnableReportSize();
+                ConfigFunctions.DrawEnableReportMulti();
+                ConfigFunctions.DrawEnableGraphs();
+                SettingsSearch.EndGroup();
+            }
+
+            if (SettingsSearch.Group("Gather Window".Loc()))
+            {
+                ConfigFunctions.DrawShowGatherWindowBox();
+                ConfigFunctions.DrawGatherWindowAnchorBox();
+                ConfigFunctions.DrawGatherWindowTimersBox();
+                ConfigFunctions.DrawGatherWindowAlarmsBox();
+                ConfigFunctions.DrawSortGatherWindowBox();
+                ConfigFunctions.DrawGatherWindowShowOnlyAvailableBox();
+                ConfigFunctions.DrawHideGatherWindowCompletedItemsBox();
+                ConfigFunctions.DrawHideGatherWindowInDutyBox();
+                ConfigFunctions.DrawGatherWindowHoldKey();
+                ConfigFunctions.DrawGatherWindowLockBox();
+                ConfigFunctions.DrawGatherWindowHotkeyInput();
+                ConfigFunctions.DrawGatherWindowDeleteModifierInput();
+                SettingsSearch.EndGroup();
+            }
+
+            if (SettingsSearch.Group("Spearfishing Helper".Loc()))
+            {
+                ConfigFunctions.DrawSpearfishHelperBox();
+                ConfigFunctions.DrawSpearfishNamesBox();
+                ConfigFunctions.DrawSpearfishSpeedBox();
+                ConfigFunctions.DrawAvailableSpearfishBox();
+                ConfigFunctions.DrawSpearfishIconsAsTextBox();
+                ConfigFunctions.DrawSpearfishCenterLineBox();
+                ConfigFunctions.DrawSpearfishFishNameFixed();
+                ConfigFunctions.DrawSpearfishFishNamePercentage();
+                SettingsSearch.EndGroup();
+            }
+
+            if (SettingsSearch.HeaderShown)
+                ImGui.NewLine();
+            SettingsSearch.EndSection();
         }
     }
 }
