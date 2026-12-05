@@ -630,9 +630,9 @@ internal static class AutoHookSuppression
     /// <b>絕不可在持有 <see cref="Gate"/> 時呼叫。</b>
     /// </summary>
     /// <remarks>
-    /// ⚠️ <c>IPCSubscriber.IsReady</c> 帶的是 <c>ignoreCache: true</c>,每次呼叫都會把 Dalamud 的
-    /// <c>InstalledPlugins</c> 整表反射掃一遍 —— 所以呼叫點一律先過 <see cref="_nextAttemptAt"/> 的閘門,
-    /// <b>不要每幀問</b>。它本身也可能寫 log(ECommons 第一次建快取時),更不該在鎖內。
+    /// ⚠️ <c>IPCSubscriber.IsReady</c> 每次呼叫都會把 Dalamud 的
+    /// <c>InstalledPlugins</c> 整表走訪一遍 —— 所以呼叫點一律先過 <see cref="_nextAttemptAt"/> 的閘門,
+    /// <b>不要每幀問</b>,更不該在鎖內。
     /// </remarks>
     private static bool IsAutoHookPresent(ref List<string>? logs)
     {

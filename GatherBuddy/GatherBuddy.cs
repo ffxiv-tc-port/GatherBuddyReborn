@@ -122,8 +122,6 @@ public partial class GatherBuddy : IDalamudPlugin
             GatherWindowManager    = GatherWindowManager.Load(AlarmManager);
             AlarmManager.ForceEnable();
 
-            InitializeCommands();
-
             FishRecorder = new FishRecorder(Dalamud.Interop);
             FishRecorder.Enable();
             AutoGather   = new AutoGather.AutoGather(this);
@@ -136,11 +134,13 @@ public partial class GatherBuddy : IDalamudPlugin
             Dalamud.PluginInterface.UiBuilder.Draw         += WindowSystem.Draw;
             Dalamud.PluginInterface.UiBuilder.OpenConfigUi += Interface.Toggle;
             Dalamud.PluginInterface.UiBuilder.OpenMainUi   += Interface.Toggle;
-            Dalamud.Framework.Update                       += Update;
-
 
             Ipc = new GatherBuddyIpc(this);
             CheckForOGGB();
+
+            // 建構子不在框架執行緒：指令與 Framework.Update 最後才接，之前任何一幀都讀不到還沒建好的 AutoGather／Ipc。
+            InitializeCommands();
+            Dalamud.Framework.Update += Update;
             //Wotsit = new WotsitIpc();
         }
         catch

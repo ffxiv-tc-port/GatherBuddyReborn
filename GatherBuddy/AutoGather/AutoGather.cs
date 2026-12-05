@@ -182,6 +182,7 @@ namespace GatherBuddy.AutoGather
                     FarNodesSeenSoFar.Clear();
                     VisitedNodes.Clear();
                     ResetFishStations();
+                    FishingSpotData.Clear();
                     _autoHookFallbackFish.Clear();
                 }
                 else
@@ -215,8 +216,12 @@ namespace GatherBuddy.AutoGather
 
             WentHome = true;
 
-            // 已經在家還叫 Lifestream 回家＝出門再傳回來。
-            if (Functions.AtHome())
+            var command = GatherBuddy.Config.AutoGatherConfig.LifestreamCommand;
+            if (command.Contains("/li "))
+                command = command.Replace("/li ", "");
+
+            // 已經在家還叫 Lifestream 回家＝出門再傳回來。只有預設的 auto（或空白）才這樣判；指定了別的目的地就照指令走。
+            if (Functions.AtHome() && (string.IsNullOrWhiteSpace(command) || command.Trim().Equals("auto", StringComparison.OrdinalIgnoreCase)))
             {
                 GatherBuddy.Log.Information("[GoHome] 已在旅店房間或住宅內，不呼叫 Lifestream 回家");
                 return false;
@@ -233,9 +238,6 @@ namespace GatherBuddy.AutoGather
             {
                 if (Lifestream.Enabled && !Lifestream.IsBusy())
                 {
-                    var command = GatherBuddy.Config.AutoGatherConfig.LifestreamCommand;
-                    if (command.Contains("/li "))
-                        command = command.Replace("/li ", "");
                     Lifestream.ExecuteCommand(command);
                     // 🔴 這個 lambda 是之後才在 TaskManager 裡跑的,不在上面那個 try 的保護範圍內,
                     //    所以換成自帶保護的 IsBusySafe():對端不在時回 false(＝沒在忙),
@@ -395,6 +397,13 @@ namespace GatherBuddy.AutoGather
             if (FreeInventorySlots == 0)
             {
                 EndAutoHookFishing("背包滿了", true);
+                // 釣魚沒有採集視窗，CloseGatheringAddons 收不了竿：先收竿，收完下一輪再精選或中止。
+                if (Player.Job == Job.FSH && (IsGathering || IsFishing))
+                {
+                    QueueQuitFishingTasks();
+                    return;
+                }
+
                 if (HasReducibleItems())
                 {
                     if (IsGathering)
@@ -468,7 +477,7 @@ namespace GatherBuddy.AutoGather
             }
 
             // 🔴 運算元順序刻意是「先看設定,再問 AutoRetainer 在不在」:AutoRetainer.IsEnabled 走 IsReadyThrottled,
-            //    節流到期的那一次要把 Dalamud 的 InstalledPlugins 整表反射掃一遍,而 AutoRetainerMultiMode 只是讀一個設定欄位
+            //    節流到期的那一次要把 Dalamud 的 InstalledPlugins 整表走訪一遍,而 AutoRetainerMultiMode 只是讀一個設定欄位
             //    (預設關)⇒ 沒開多重模式的人完全不會走到那個查詢。
             //    ⚠️ IsEnabled 仍排在 AreAnyRetainers... 之前:AutoRetainer 不在時在它那裡短路,不會去打不存在的端點。
             if (GatherBuddy.Config.AutoGatherConfig.AutoRetainerMultiMode && AutoRetainer.IsEnabled && AutoRetainer.AreAnyRetainersAvailableForCurrentChara())
@@ -1364,6 +1373,8 @@ namespace GatherBuddy.AutoGather
                 AutoStatus = status;
             if (GatherBuddy.Config.AutoGatherConfig.HonkMode)
                 Task.Run(() => _soundHelper.StartHonkSoundTask(3));
+            if (Player.Job == Job.FSH && (IsGathering || IsFishing))
+                QueueQuitFishingTasks();
             CloseGatheringAddons();
             if (GatherBuddy.Config.AutoGatherConfig.GoHomeWhenDone)
             {

@@ -43,7 +43,7 @@ public partial class FishRecorder
         try
         {
             // 序列化在呼叫端執行緒做完；寫入在背景原子換名，卸載時由 ConfigFileSafety.Flush 等它寫完。
-            var bytes = GetRecordBytes(false);
+            var bytes = GetRecordBytes();
             ConfigFileSafety.EnqueueWrite(file.FullName, bytes, $"Could not write fish record file {file.FullName}", s => GatherBuddy.Log.Error(s));
         }
         catch (Exception e)
@@ -62,7 +62,7 @@ public partial class FishRecorder
 
     public string ExportBase64()
     {
-        var bytes = GetRecordBytes(false);
+        var bytes = GetRecordBytes();
         return Functions.CompressedBase64(bytes);
     }
 
@@ -123,13 +123,12 @@ public partial class FishRecorder
         }
     }
 
-    private byte[] GetRecordBytes(bool remote)
+    private byte[] GetRecordBytes()
     {
         using var ms = new MemoryStream();
         ms.WriteByte(FishRecord.Version);
 
-        var records = remote ? RemoteRecords : Records;
-        MessagePackSerializer.Serialize(ms, records);
+        MessagePackSerializer.Serialize(ms, Records);
 
         return ms.ToArray();
     }

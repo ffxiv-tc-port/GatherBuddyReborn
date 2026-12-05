@@ -69,7 +69,7 @@ internal static class AutoRetainerSuppression
         }
 
         // 🔴 順序刻意是「先看時鐘,再問 AutoRetainer 在不在」—— 與 AutoHookSuppression 同一個形狀。
-        //    IPCSubscriber.IsReady 帶的是 ignoreCache: true,每一次呼叫都把 Dalamud 的 InstalledPlugins 整表反射掃一遍,
+        //    IPCSubscriber.IsReady 每一次呼叫都把 Dalamud 的 InstalledPlugins 整表走訪一遍,
         //    放在時間閘門之前就是每幀一次全表掃描。
         //    ⚠️ 這裡刻意用不節流的 IsReady:過了閘門才問,拿到的一定是當下的真值。
         var now = Environment.TickCount64;

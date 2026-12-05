@@ -13,8 +13,10 @@ namespace GatherBuddy.FishTimer;
 
 public partial class FishRecorder
 {
-    public const string           RemoteFishRecordsFileName = "GatherBuddy.CustomInfo.fish_records.json";
-    internal     List<FishRecord> RemoteRecords             = [];
+    public const string RemoteFishRecordsFileName = "GatherBuddy.CustomInfo.fish_records.json";
+
+    // 內嵌紀錄唯一的用途是站位：載入時只留「釣場 id → 有效站位（檔內順序）」，整份紀錄不常駐。
+    internal readonly Dictionary<uint, List<FishStation>> RemoteStations = [];
 
     /// <summary>一筆可站的釣魚位置；<see cref="FromLocal"/>＝取自本機紀錄（否則是內嵌紀錄）。</summary>
     public readonly record struct FishStation(Vector3 Position, Angle Rotation, bool FromLocal);
@@ -27,11 +29,8 @@ public partial class FishRecorder
     {
         _stations.Clear();
         var id = spot.Id;
-        foreach (var r in RemoteRecords)
-        {
-            if (r.FishingSpotId == id && r.PositionDataValid)
-                _stations.Add(new FishStation(r.Position, r.RotationAngle, false));
-        }
+        if (RemoteStations.TryGetValue(id, out var remote))
+            _stations.AddRange(remote);
 
         foreach (var r in Records)
         {
@@ -114,7 +113,12 @@ public partial class FishRecorder
             foreach (var record in records)
             {
                 var fishRecord = FishRecord.FromSimpleRecord(record);
-                RemoteRecords.Add(fishRecord);
+                if (!fishRecord.PositionDataValid)
+                    continue;
+
+                if (!RemoteStations.TryGetValue(fishRecord.FishingSpotId, out var list))
+                    RemoteStations[fishRecord.FishingSpotId] = list = [];
+                list.Add(new FishStation(fishRecord.Position, fishRecord.RotationAngle, false));
             }
         }
         catch (Exception e)

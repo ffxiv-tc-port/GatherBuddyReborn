@@ -16,19 +16,23 @@ namespace GatherBuddy.Plugin
     internal static class IPCSubscriber
     {
         /// <summary>
-        /// 某個外掛在不在(有沒有裝、載入完了沒有)。<b>每一次呼叫都把 Dalamud 的
-        /// <c>InstalledPlugins</c> 整表反射掃一遍</b>(逐個外掛 <c>GetProperty("InternalName").GetValue</c>)。
+        /// 某個外掛在不在(有沒有裝、載入完了沒有)：走訪公開的 <c>InstalledPlugins</c>，比 InternalName 並即時讀 <c>IsLoaded</c>。
         /// </summary>
         /// <remarks>
         /// 🔴 <b>每幀路徑不要用這一支,用 <see cref="IsReadyThrottled"/>。</b>
-        /// ⚠️ <b>為什麼不乾脆改成 <c>ignoreCache: false</c></b>:ECommons 的那個快取<b>只存得下正面結果</b>
-        /// (<c>DalamudReflector.TryGetDalamudPlugin</c> 只在「找到了」那條路徑寫 <c>pluginCache</c>),
-        /// 對缺席的外掛<b>一點都沒省到</b>;而且開快取會順便把 <c>MonitorPlugins</c> 掛上 <c>Framework.Update</c>,
-        /// 變成<b>不管自動採集開沒開</b>都每幀走訪一次 <c>InstalledPlugins</c> 比對快照。
-        /// ⇒ 換快取治不了這個問題,節流才治得了。
+        /// 刻意不走 ECommons <c>DalamudReflector.TryGetDalamudPlugin</c>：它反射 Dalamud 內部成員，
+        /// 找到時還會把對方的實例與載入環境存進靜態快取（<c>ignoreCache: true</c> 也照存），對方卸載後被抓著。
         /// </remarks>
         public static bool IsReady(string pluginName)
-            => DalamudReflector.TryGetDalamudPlugin(pluginName, out _, false, true);
+        {
+            foreach (var plugin in Svc.PluginInterface.InstalledPlugins)
+            {
+                if (plugin.IsLoaded && plugin.InternalName == pluginName)
+                    return true;
+            }
+
+            return false;
+        }
 
         /// <summary>同一個外掛名在這段時間內沿用上一次的答案。</summary>
         private const long PresenceProbeIntervalMs = 5_000;

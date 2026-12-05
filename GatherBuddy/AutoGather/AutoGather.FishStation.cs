@@ -24,7 +24,6 @@ namespace GatherBuddy.AutoGather;
 //   判錯的後果只是多換幾次站位，最後停止自動採集並告知，不會崩潰。
 public partial class AutoGather
 {
-    private const uint  CastActionId         = 289;
     private const int   MaxCastNudges        = 3;
     private const float NudgeDistance        = 1f;
     private const float StationExcludeRadius = 2f;
@@ -264,7 +263,7 @@ public partial class AutoGather
         if (GetCorrectBaitId(fish) != GatherBuddy.CurrentBait.Current)
             return true;
 
-        var status = ActionManager.Instance()->GetActionStatus(ActionType.Action, CastActionId);
+        var status = ActionManager.Instance()->GetActionStatus(ActionType.Action, Actions.Cast.ActionId);
         var head = $"[自動釣魚] 到點檢查：釣場 {spot.Name}（{spot.Id}）站位 {Fmt(st.BasePosition)} 來源 {SourceName(st.FromLocal)}，拋竿狀態 {status}";
         if (status == 0)
         {
