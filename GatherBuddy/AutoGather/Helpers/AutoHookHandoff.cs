@@ -159,7 +159,8 @@ internal static class AutoHookHandoff
 
     /// <summary>
     /// 收尾第 2～4 步：先讀目前選的、只刪自己建的那一個；目前選的仍是它才選回原本的。
-    /// 原本選的是別人的匿名 preset 不選回：AutoHook 的 SetPreset 會順手刪掉所有匿名 preset，選到的會懸空。
+    /// 原本選的是別人的匿名 preset 不選回：它的主人（例如 ICE 交任務時清掉全部匿名 preset）可能已經刪了它，
+    /// 而 SetPreset 找不到名字時會把選取清成預設 preset。
     /// </summary>
     public static AutoHookPresetCleanup CleanupPreset(IAutoHookFishingPort port, string presetName, string? originalPreset)
     {
