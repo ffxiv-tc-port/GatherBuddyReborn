@@ -35,6 +35,9 @@ public sealed class TeleportBusyGate
             _everBusy       = true;
             _lastBusyAt     = now;
             _lastBusyReason = busyReason;
+            // 等待中仍在忙的幀算一次詢問：CanAct 擋住時呼叫端走不到 Check，不能因此判成「這次傳送不要了」。
+            if (_holding)
+                _lastQueryAt = now;
         }
 
         if (!_holding || now - _lastQueryAt <= StaleQueryMs)

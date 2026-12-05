@@ -30,6 +30,7 @@ using OtterGui.Log;
 using ECommons;
 using ECommons.DalamudServices;
 using GatherBuddy.AutoGather;
+using GatherBuddy.AutoGather.Helpers;
 using Module = ECommons.Module;
 
 namespace GatherBuddy;
@@ -167,6 +168,8 @@ public partial class GatherBuddy : IDalamudPlugin
     private int      LastObjectsLength;
     private DateTime LastObjectsScan = DateTime.Now;
 
+    private readonly RepeatedErrorThrottle _autoGatherErrors = new();
+
     private void Update(IFramework framework)
     {
         // 🔴 放這裡不放 DoAutoGather 裡面：那支有一連串 early return，會讓快照在很多狀態下停更。
@@ -191,7 +194,12 @@ public partial class GatherBuddy : IDalamudPlugin
         }
         catch (Exception e)
         {
-            Log.Error($"Error while running auto gather: {e}");
+            var verdict = _autoGatherErrors.Observe(RepeatedErrorThrottle.SignatureOf(e), Environment.TickCount64);
+            if (verdict.Full)
+                Log.Error($"Error while running auto gather: {e}");
+            else if (verdict.RepeatCount > 0)
+                Log.Error($"Error while running auto gather: 同一錯誤（{e.GetType().Name}: {e.Message}）又發生 {verdict.RepeatCount} 次，完整內容見第一次那行。");
+            AutoGather.ShowUnhandledErrorStatus();
         }
     }
 

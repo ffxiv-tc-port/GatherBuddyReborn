@@ -199,7 +199,7 @@ namespace GatherBuddy.AutoGather
                 _antiStuckManager.OnEnabledChanged(value);
                 // 先拍快照再通知：訂閱端收到事件時多半會立刻回頭問 IsAutoGatherEnabled。
                 GatherBuddyIpc.PublishStateSnapshot();
-                _plugin.Ipc.AutoGatherEnabledChanged(value);
+                PublishEnabledChanged(value);
 
                 if (!value && selfStopReason != null)
                     NotifyStoppedItself(selfStopReason, soundPlayed);
@@ -474,8 +474,13 @@ namespace GatherBuddy.AutoGather
             if (GatherBuddy.Config.AutoGatherConfig.AutoRetainerMultiMode && AutoRetainer.IsEnabled && AutoRetainer.AreAnyRetainersAvailableForCurrentChara())
             {
                 EndAutoHookFishing("讓位給 AutoRetainer", true);
-                Waiting = true;
-                _plugin.Ipc.AutoGatherWaiting();
+                // 只在進入讓位那一刻停自己的路：之後在走的是 AutoRetainer／Lifestream 的路，每幀停＝停掉別人的。
+                if (!Waiting)
+                {
+                    StopOwnNavigation("讓位給 AutoRetainer 時");
+                    Waiting = true;
+                    PublishWaiting();
+                }
                 return;
             }
 
@@ -563,8 +568,9 @@ namespace GatherBuddy.AutoGather
 
                 if (!Waiting)
                 {
+                    StopOwnNavigation("沒有可採目標時");
                     Waiting = true;
-                    _plugin.Ipc.AutoGatherWaiting();
+                    PublishWaiting();
                 }
 
                 AutoStatus = "No available items to gather".Loc();
@@ -1608,6 +1614,45 @@ namespace GatherBuddy.AutoGather
             //Svc.AddonLifecycle.UnregisterListener(AddonEvent.PreFinalize, "Gathering", OnGatheringFinalize);
             // Dispose 本身不改 _enabled，這裡讀到的就是卸載前的狀態。
             ResumeOffer.Dispose(_enabled, _plugin.AutoGatherListsManager);
+        }
+
+        internal void ShowUnhandledErrorStatus()
+            => AutoStatus = "自動採集出錯，詳見 dalamud.log";
+
+        // 訂閱端擲的例外會經 SendMessage 原樣丟回來（Dalamud 不攔）：只記第一次，不讓別的插件打斷停用與讓位流程。
+        private bool _ipcEventFailureLogged;
+
+        private void PublishEnabledChanged(bool value)
+        {
+            try
+            {
+                _plugin.Ipc.AutoGatherEnabledChanged(value);
+            }
+            catch (Exception e)
+            {
+                LogIpcEventFailure(nameof(GatherBuddyIpc.AutoGatherEnabledChanged), e);
+            }
+        }
+
+        private void PublishWaiting()
+        {
+            try
+            {
+                _plugin.Ipc.AutoGatherWaiting();
+            }
+            catch (Exception e)
+            {
+                LogIpcEventFailure(nameof(GatherBuddyIpc.AutoGatherWaiting), e);
+            }
+        }
+
+        private void LogIpcEventFailure(string name, Exception e)
+        {
+            if (_ipcEventFailureLogged)
+                return;
+
+            _ipcEventFailureLogged = true;
+            GatherBuddy.Log.Error($"[IPC] 通知訂閱端 {name} 失敗（之後同類失敗不再記）：{e}");
         }
 
         // 只停自己發起、還沒停掉的那條路徑（VNAV-OWN）：主迴圈在跑、沒在讓位給 AutoRetainer（Waiting），且路徑是自己送的。
