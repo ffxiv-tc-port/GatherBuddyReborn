@@ -151,7 +151,7 @@ internal static class AutoHookHandoff
         }
         catch (Exception e)
         {
-            error = (error == null ? string.Empty : error + "；") + "SetPluginState " + Describe(e);
+            error = JoinError(error, "SetPluginState " + Describe(e));
         }
 
         return error;
@@ -184,7 +184,7 @@ internal static class AutoHookHandoff
         }
         catch (Exception e)
         {
-            return new AutoHookPresetCleanup(false, false, false, current, (error == null ? string.Empty : error + "；") + "DeleteAnonymousPreset " + Describe(e));
+            return new AutoHookPresetCleanup(false, false, false, current, JoinError(error, "DeleteAnonymousPreset " + Describe(e)));
         }
 
         var restored = false;
@@ -198,7 +198,7 @@ internal static class AutoHookHandoff
             }
             catch (Exception e)
             {
-                error = (error == null ? string.Empty : error + "；") + "SetPreset " + Describe(e);
+                error = JoinError(error, "SetPreset " + Describe(e));
             }
         }
 
@@ -258,4 +258,7 @@ internal static class AutoHookHandoff
 
     private static string Describe(Exception e)
         => $"{e.GetType().Name}: {e.Message}";
+
+    private static string JoinError(string? error, string part)
+        => error == null ? part : error + "；" + part;
 }

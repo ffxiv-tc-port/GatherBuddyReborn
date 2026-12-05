@@ -12,7 +12,6 @@ using Dalamud.Game.ClientState.Objects.Types;
 using Dalamud.Plugin.Ipc.Exceptions;
 using ECommons.DalamudServices;
 using ECommons.GameHelpers;
-using GatherBuddy.AutoGather.Helpers;
 using GatherBuddy.AutoGather.Movement;
 using GatherBuddy.CustomInfo;
 using GatherBuddy.Enums;
