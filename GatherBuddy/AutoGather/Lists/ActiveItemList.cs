@@ -110,55 +110,17 @@ namespace GatherBuddy.AutoGather.Lists
         /// 給每幀路徑用：不配置；附近有目標時是那份清單，否則是「還要採」的項目，順序都不變。
         /// </summary>
         internal void CopyNextOrDefault(IReadOnlyList<uint> nearbyNodes, List<GatherTarget> destination)
-        {
-            if (IsUpdateNeeded())
-                DoUpdate();
-
-            destination.Clear();
-            if (SelectNearby(nearbyNodes))
-            {
-                destination.AddRange(_nearbyItems);
-                return;
-            }
-
-            foreach (var target in _gatherableItems)
-            {
-                if (NeedsGathering(target))
-                    destination.Add(target);
-            }
-        }
-
-        /// <summary>等同 <c>GetNextOrDefault(nearbyNodes).Any(g => g.Fish != null)</c>，含逐項判斷的先後與短路。</summary>
-        internal bool AnyNextIsFish(IReadOnlyList<uint> nearbyNodes)
-        {
-            if (IsUpdateNeeded())
-                DoUpdate();
-
-            if (SelectNearby(nearbyNodes))
-            {
-                foreach (var target in _nearbyItems)
-                {
-                    if (target.Fish != null)
-                        return true;
-                }
-
-                return false;
-            }
-
-            foreach (var target in _gatherableItems)
-            {
-                if (NeedsGathering(target) && target.Fish != null)
-                    return true;
-            }
-
-            return false;
-        }
+            => CopyNext(nearbyNodes, destination, false);
 
         /// <summary>
         /// 等同列舉一次 <c>GetNextOrDefault(nearbyNodes).Where(g => g.Fish != null)</c>，結果寫進 <paramref name="destination"/>（先清空）。
         /// 原本的惰性序列每列舉一次就重算「還要採」；同一幀內清單與背包數量不變，算一次結果相同。
         /// </summary>
         internal void CopyNextFish(IReadOnlyList<uint> nearbyNodes, List<GatherTarget> destination)
+            => CopyNext(nearbyNodes, destination, true);
+
+        // 「還要採」先判、再判是不是魚：與原本 Where 鏈的求值順序相同（背包數量查詢次數不變）。
+        private void CopyNext(IReadOnlyList<uint> nearbyNodes, List<GatherTarget> destination, bool fishOnly)
         {
             if (IsUpdateNeeded())
                 DoUpdate();
@@ -168,7 +130,7 @@ namespace GatherBuddy.AutoGather.Lists
             {
                 foreach (var target in _nearbyItems)
                 {
-                    if (target.Fish != null)
+                    if (!fishOnly || target.Fish != null)
                         destination.Add(target);
                 }
 
@@ -177,7 +139,7 @@ namespace GatherBuddy.AutoGather.Lists
 
             foreach (var target in _gatherableItems)
             {
-                if (NeedsGathering(target) && target.Fish != null)
+                if (NeedsGathering(target) && (!fishOnly || target.Fish != null))
                     destination.Add(target);
             }
         }
