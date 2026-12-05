@@ -196,6 +196,7 @@ namespace GatherBuddy.AutoGather
             {
                 Communicator.Print($"No bait found in inventory. Auto-fishing cannot continue.");
                 AbortAutoGather(reason: "No bait found in inventory.");
+                return;
             }
 
             if (bait != GatherBuddy.CurrentBait.Current)

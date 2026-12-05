@@ -251,7 +251,7 @@ namespace GatherBuddy.AutoGather.Lists
         {
             _gatheredSomething = true;
             // In almost all cases, the target is the first item in the list, so it's O(1).
-            var x = _gatherableItems.FirstOrDefault(x => x.Node.WorldPositions.ContainsKey(target.BaseId));
+            var x = _gatherableItems.FirstOrDefault(x => x.Node?.WorldPositions.ContainsKey(target.BaseId) ?? false);
             if (x != default && x.Time != TimeInterval.Always && x.Node?.NodeType is NodeType.Legendary or NodeType.Unspoiled)
                 _visitedTimedNodes[x.Node] = x.Time;
         }
@@ -496,12 +496,12 @@ namespace GatherBuddy.AutoGather.Lists
             {
                 _gatheredSomething = false;
                 var current = CurrentOrDefault;
-                foreach (var item in _gatherableItems.Where(NeedsGathering).Where(x => !_visitedTimedNodes.ContainsKey(x.Node)))
+                foreach (var item in _gatherableItems.Where(NeedsGathering).Where(x => x.Node is not { } node || !_visitedTimedNodes.ContainsKey(node)))
                 {
                     if (item == current)
                         return false;
 
-                    if (item.Node.Territory.Id != _lastTerritoryId)
+                    if (item.Location.Territory.Id != _lastTerritoryId)
                         break;
                 }
 

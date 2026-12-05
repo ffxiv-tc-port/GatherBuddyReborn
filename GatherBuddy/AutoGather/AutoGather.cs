@@ -417,7 +417,7 @@ namespace GatherBuddy.AutoGather
                 if (_currentGatherTarget == null)
                 {
                     if (!_activeItemList.IsInitialized)
-                        _currentGatherTarget = _activeItemList.GetNextOrDefault([Svc.Targets.Target!.BaseId]).FirstOrDefault();
+                        _currentGatherTarget = _activeItemList.GetNextOrDefault(Svc.Targets.Target is { } t ? [t.BaseId] : Array.Empty<uint>()).FirstOrDefault();
                     else
                         _currentGatherTarget = _activeItemList.CurrentOrDefault;
                 }
@@ -597,8 +597,8 @@ namespace GatherBuddy.AutoGather
             //    田園郡(478)那一支就不檢查 Lifestream 在不在。沒裝 Lifestream 的人要落到下面 forcedAetheryte 分支的
             //    「Install Lifestream or teleport to … manually」(399 在 ForcedAetherytes.ZonesWithoutAetherytes 裡),
             //    而不是走到乙太網傳送點前面卡住。
-            if (((territoryId == 478 && next.First().Node.Territory.Id == 399)
-              || (territoryId == 418 && next.First().Node.Territory.Id is 901 or 929 or 939)) && Lifestream.Enabled)
+            if (((territoryId == 478 && next.First().Location.Territory.Id == 399)
+              || (territoryId == 418 && next.First().Location.Territory.Id is 901 or 929 or 939)) && Lifestream.Enabled)
             {
                 var aetheryte = Svc.Objects.Where(x => x.ObjectKind == ObjectKind.Aetheryte && x.IsTargetable)
                     .OrderBy(x => x.Position.DistanceToPlayer()).FirstOrDefault();
@@ -617,7 +617,7 @@ namespace GatherBuddy.AutoGather
                         AutoStatus = "Manual teleporting required".Loc();
                     else if (!lifestreamBusy)
                     {
-                        if (HoldTeleportForBusyPlayer("用乙太網傳送到", next.First().Node?.Territory.Name))
+                        if (HoldTeleportForBusyPlayer("用乙太網傳送到", next.First().Location.Territory.Name))
                             return;
 
                         AutoStatus = "Teleporting...".Loc();
@@ -626,13 +626,13 @@ namespace GatherBuddy.AutoGather
                         switch (territoryId)
                         {
                             case 478:
-                                var exit = next.First().Node.DefaultXCoord < 2000 ? 91u : 92u;
+                                var exit = next.First().Location.DefaultXCoord < 2000 ? 91u : 92u;
                                 name = Dalamud.GameData.GetExcelSheet<Lumina.Excel.Sheets.Aetheryte>().GetRow(exit).AethernetName.Value.Name
                                     .ToString();
                                 break;
                             case 418:
-                                name = Dalamud.GameData.GetExcelSheet<TerritoryType>().GetRow(886).PlaceName.Value.Name.ToString()
-                                    .Split(" ")[1];
+                                // Lifestream 在以太之光旁收到英文 "Firmament" 就走蒼天街;台服地名沒有空白、不能照國際服切字。
+                                name = "Firmament";
                                 break;
                         }
 
@@ -646,7 +646,7 @@ namespace GatherBuddy.AutoGather
                 }
             }
 
-            if (territoryId == 886 && next.First().Node.Territory.Id is 901 or 929 or 939)
+            if (territoryId == 886 && next.First().Location.Territory.Id is 901 or 929 or 939)
             {
                 var dutyNpc                    = Svc.Objects.FirstOrDefault(o => o.BaseId == 1031694);
                 var selectStringAddon          = Dalamud.GameGui.GetAddonByName("SelectString");
