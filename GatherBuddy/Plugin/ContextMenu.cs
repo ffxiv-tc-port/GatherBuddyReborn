@@ -94,13 +94,13 @@ public class ContextMenu : IDisposable
             _lastGatherable = args.AddonName switch
             {
                 null                 => HandleSatisfactionSupply(),
-                "ContentsInfoDetail" => CheckGameObjectItem("ContentsInfo", Offsets.ContentsInfoDetailContextItemId), // Provisioning
-                "RecipeNote"         => CheckGameObjectItem("RecipeNote", Offsets.RecipeNoteContextItemId),
-                "RecipeTree"         => CheckGameObjectItem(AgentById(AgentId.RecipeItemContext), Offsets.AgentItemContextItemId),
-                "RecipeMaterialList" => CheckGameObjectItem(AgentById(AgentId.RecipeItemContext), Offsets.AgentItemContextItemId),
+                "ContentsInfoDetail" => HandleContentsTimer(), // Provisioning
+                "RecipeNote"         => HandleRecipeNote(),
+                "RecipeTree"         => HandleRecipeItemContext(),
+                "RecipeMaterialList" => HandleRecipeItemContext(),
                 "GatheringNote"      => CheckGatheringNote(args),
                 "ItemSearch"         => HandleItemSearch(),
-                "ChatLog"            => CheckGameObjectItem("ChatLog", Offsets.ChatLogContextItemId, ValidateChatLogContext),
+                "ChatLog"            => HandleChatLog(),
                 _                    => null,
             };
         }
@@ -113,8 +113,8 @@ public class ContextMenu : IDisposable
 
     private static unsafe IGatherable? CheckGatheringNote(IMenuOpenedArgs args)
     {
-        var agent = Dalamud.GameGui.FindAgentInterface("GatheringNote");
-        if (agent == IntPtr.Zero)
+        var agent = AgentFor<AgentGatheringNote>("GatheringNote");
+        if (agent == null)
             return null;
 
         // This seems to be 1 when a location context is opened,
@@ -123,7 +123,7 @@ public class ContextMenu : IDisposable
         if (discriminator != 4)
             return null;
 
-        return HandleItem(*(uint*)(agent + Offsets.GatheringNoteContextItemId));
+        return HandleItem(agent->ContextMenuItemId);
     }
 
     /// <summary>
@@ -157,35 +157,53 @@ public class ContextMenu : IDisposable
         return GatherBuddy.GameData.Fishes.GetValueOrDefault(itemId);
     }
 
-    private unsafe IGatherable? CheckGameObjectItem(IntPtr agent, int offset, Func<nint, bool> validate)
-        => agent != IntPtr.Zero && validate(agent) ? HandleItem(*(uint*)(agent + offset)) : null;
+    // 位址照舊由 addon 名（FindAgentInterface）或 AgentById 取、判 0 就不掛選單：CS 的 Instance() 解不到會擲例外，不是回 null。
+    // 欄位位移改讀 CS 定義，改版時跟著 CS 換；CS 沒有的欄位才留在 Offsets。
+    private static unsafe T* AgentFor<T>(string addonName) where T : unmanaged
+        => (T*)(nint)Dalamud.GameGui.FindAgentInterface(addonName);
 
-    private unsafe IGatherable? CheckGameObjectItem(IntPtr agent, int offset)
-        => agent != IntPtr.Zero ? HandleItem(*(uint*)(agent + offset)) : null;
+    private static unsafe IGatherable? HandleContentsTimer()
+    {
+        var agent = AgentFor<AgentContentsTimer>("ContentsInfo");
+        return agent != null ? HandleItem(agent->ContextMenuItemId) : null;
+    }
 
-    private IGatherable? CheckGameObjectItem(string name, int offset, Func<nint, bool> validate)
-        => CheckGameObjectItem(Dalamud.GameGui.FindAgentInterface(name), offset, validate);
+    private static unsafe IGatherable? HandleRecipeNote()
+    {
+        var agent = AgentFor<AgentRecipeNote>("RecipeNote");
+        return agent != null ? HandleItem(agent->ContextMenuResultItemId) : null;
+    }
 
-    private IGatherable? CheckGameObjectItem(string name, int offset)
-        => CheckGameObjectItem(Dalamud.GameGui.FindAgentInterface(name), offset);
+    private static unsafe IGatherable? HandleRecipeItemContext()
+    {
+        var agent = (AgentRecipeItemContext*)AgentById(AgentId.RecipeItemContext);
+        return agent != null ? HandleItem(agent->ResultItemId) : null;
+    }
+
+    private static unsafe IGatherable? HandleChatLog()
+    {
+        var agent = AgentFor<AgentChatLog>("ChatLog");
+        if (agent == null)
+            return null;
+
+        var kind = *(uint*)((byte*)&agent->ContextItemId + Offsets.ChatLogContextKindFromItemId);
+        return kind == 3 ? HandleItem(agent->ContextItemId) : null;
+    }
 
     private unsafe IGatherable? HandleSatisfactionSupply()
     {
-        var agent = Dalamud.GameGui.FindAgentInterface("SatisfactionSupply");
-        if (agent == IntPtr.Zero)
+        var agent = AgentFor<AgentSatisfactionSupply>("SatisfactionSupply");
+        if (agent == null)
             return null;
 
-        var itemIdx = *(byte*)(agent + Offsets.SatisfactionSupplyItemIdx);
+        var itemIdx = agent->NpcInfo.SelectedItemIndex;
         return itemIdx switch
         {
-            1 => HandleItem(*(uint*)(agent + Offsets.SatisfactionSupplyItem1Id)),
-            2 => HandleItem(*(uint*)(agent + Offsets.SatisfactionSupplyItem2Id)),
+            1 => HandleItem(agent->Items[1].Id),
+            2 => HandleItem(agent->Items[2].Id),
             _ => null,
         };
     }
-
-    private static unsafe bool ValidateChatLogContext(nint agent)
-        => *(uint*)(agent + Offsets.ChatLogContextItemId + 8) == 3;
 
     private static unsafe IntPtr AgentById(AgentId id)
     {

@@ -1,14 +1,11 @@
 ﻿namespace GatherBuddy.Plugin;
 
+/// <summary>右鍵選單仍寫死的位移：CS 沒有對應欄位，改版時要人工對（其餘已改讀 CS 欄位）。</summary>
 public static class Offsets
 {
-    public const int SatisfactionSupplyItemIdx         = 0x54;
-    public const int SatisfactionSupplyItem1Id         = 0x80 + 1 * 0x3C;
-    public const int SatisfactionSupplyItem2Id         = 0x80 + 2 * 0x3C;
-    public const int ContentsInfoDetailContextItemId   = 0x17CC;
-    public const int RecipeNoteContextItemId           = 0x398;
-    public const int AgentItemContextItemId            = 0x28;
-    public const int GatheringNoteContextItemId        = 0xA0;
+    // AgentContext（右鍵選單 args.AgentPtr）上的選單種類：1＝地點、4＝道具。
     public const int GatheringNoteContextDiscriminator = 0x38;
-    public const int ChatLogContextItemId              = 0x958;
+
+    // AgentChatLog.ContextItemId 之後 8 bytes 的 uint，等於 3 時 ContextItemId 才是道具。
+    public const int ChatLogContextKindFromItemId = 8;
 }
