@@ -102,6 +102,73 @@ namespace GatherBuddy.Plugin
                 GatherBuddy.Log.Information(
                     $"[插件偵測] 呼叫 {pluginName} 的 IPC 端點時對方已經不在了(卸載或重載中),存在性快取立刻作廢,下一次查詢會重新確認。");
         }
+
+        // 各 *Safe 包裝共用：吃到 IpcNotReadyError 就作廢存在性快取並回 whenGone；其餘例外照樣往上冒。
+        // 委派直接傳 [EzIPC] 欄位（不包 lambda）＝每幀路徑不配置。
+        internal static T CallOr<T>(string pluginName, Func<T> call, T whenGone)
+        {
+            try
+            {
+                return call();
+            }
+            catch (IpcNotReadyError)
+            {
+                InvalidatePresence(pluginName);
+                return whenGone;
+            }
+        }
+
+        internal static TResult CallOr<T1, TResult>(string pluginName, Func<T1, TResult> call, T1 a1, TResult whenGone)
+        {
+            try
+            {
+                return call(a1);
+            }
+            catch (IpcNotReadyError)
+            {
+                InvalidatePresence(pluginName);
+                return whenGone;
+            }
+        }
+
+        internal static TResult CallOr<T1, T2, TResult>(string pluginName, Func<T1, T2, TResult> call, T1 a1, T2 a2, TResult whenGone)
+        {
+            try
+            {
+                return call(a1, a2);
+            }
+            catch (IpcNotReadyError)
+            {
+                InvalidatePresence(pluginName);
+                return whenGone;
+            }
+        }
+
+        internal static TResult CallOr<T1, T2, T3, TResult>(string pluginName, Func<T1, T2, T3, TResult> call, T1 a1, T2 a2, T3 a3,
+            TResult whenGone)
+        {
+            try
+            {
+                return call(a1, a2, a3);
+            }
+            catch (IpcNotReadyError)
+            {
+                InvalidatePresence(pluginName);
+                return whenGone;
+            }
+        }
+
+        internal static void CallIfPresent(string pluginName, Action call)
+        {
+            try
+            {
+                call();
+            }
+            catch (IpcNotReadyError)
+            {
+                InvalidatePresence(pluginName);
+            }
+        }
     }
 
     internal static class VNavmesh
@@ -144,15 +211,7 @@ namespace GatherBuddy.Plugin
             {
                 if (!Enabled)
                     return false;
-                try
-                {
-                    return IsReady();
-                }
-                catch (IpcNotReadyError)
-                {
-                    IPCSubscriber.InvalidatePresence(InternalName);
-                    return false;
-                }
+                return IPCSubscriber.CallOr(InternalName, IsReady, false);
             }
 
         /// <summary>vnavmesh 正在算路徑嗎。對端不在時回 <see langword="false"/>(＝沒在算)。</summary>
@@ -160,15 +219,7 @@ namespace GatherBuddy.Plugin
             {
                 if (!Enabled)
                     return false;
-                try
-                {
-                    return PathfindInProgress();
-                }
-                catch (IpcNotReadyError)
-                {
-                    IPCSubscriber.InvalidatePresence(InternalName);
-                    return false;
-                }
+                return IPCSubscriber.CallOr(InternalName, PathfindInProgress, false);
             }
 
         /// <summary>取消全部路徑計算。對端不在＝本來就沒有東西要取消,什麼都不做。</summary>
@@ -176,14 +227,7 @@ namespace GatherBuddy.Plugin
             {
                 if (!Enabled)
                     return;
-                try
-                {
-                    PathfindCancelAll();
-                }
-                catch (IpcNotReadyError)
-                {
-                    IPCSubscriber.InvalidatePresence(InternalName);
-                }
+                IPCSubscriber.CallIfPresent(InternalName, PathfindCancelAll);
             }
 
             [EzIPC("vnavmesh.Nav.IsReady", applyPrefix: false)]
@@ -243,15 +287,7 @@ namespace GatherBuddy.Plugin
                 {
                     if (!Enabled)
                         return null;
-                    try
-                    {
-                        return NearestPoint(point, halfExtentXZ, halfExtentY);
-                    }
-                    catch (IpcNotReadyError)
-                    {
-                        IPCSubscriber.InvalidatePresence(InternalName);
-                        return null;
-                    }
+                    return IPCSubscriber.CallOr(InternalName, NearestPoint, point, halfExtentXZ, halfExtentY, null);
                 }
 
                 /// <summary>指定點正下方的地板點。對端不在時回 <see langword="null"/>(與 <see cref="NearestPointSafe"/> 同一個語意)。</summary>
@@ -259,15 +295,7 @@ namespace GatherBuddy.Plugin
                 {
                     if (!Enabled)
                         return null;
-                    try
-                    {
-                        return PointOnFloor(point, allowUnlandable, halfExtentXZ);
-                    }
-                    catch (IpcNotReadyError)
-                    {
-                        IPCSubscriber.InvalidatePresence(InternalName);
-                        return null;
-                    }
+                    return IPCSubscriber.CallOr(InternalName, PointOnFloor, point, allowUnlandable, halfExtentXZ, null);
                 }
 
                 [EzIPC("vnavmesh.Query.Mesh.NearestPoint", applyPrefix: false)]
@@ -301,15 +329,7 @@ namespace GatherBuddy.Plugin
             {
                 if (!Enabled)
                     return false;
-                try
-                {
-                    return IsRunning();
-                }
-                catch (IpcNotReadyError)
-                {
-                    IPCSubscriber.InvalidatePresence(InternalName);
-                    return false;
-                }
+                return IPCSubscriber.CallOr(InternalName, IsRunning, false);
             }
 
             /// <summary>停止移動。對端不在＝已經沒有路徑在跑,什麼都不做。</summary>
@@ -317,14 +337,7 @@ namespace GatherBuddy.Plugin
             {
                 if (!Enabled)
                     return;
-                try
-                {
-                    Stop();
-                }
-                catch (IpcNotReadyError)
-                {
-                    IPCSubscriber.InvalidatePresence(InternalName);
-                }
+                IPCSubscriber.CallIfPresent(InternalName, Stop);
             }
 
             [EzIPC("vnavmesh.Path.MoveTo", applyPrefix: false)]
@@ -374,15 +387,7 @@ namespace GatherBuddy.Plugin
             {
                 if (!Enabled)
                     return false;
-                try
-                {
-                    return PathfindAndMoveTo(destination, fly);
-                }
-                catch (IpcNotReadyError)
-                {
-                    IPCSubscriber.InvalidatePresence(InternalName);
-                    return false;
-                }
+                return IPCSubscriber.CallOr(InternalName, PathfindAndMoveTo, destination, fly, false);
             }
 
             [EzIPC("vnavmesh.SimpleMove.PathfindAndMoveTo", applyPrefix: false)]
@@ -448,17 +453,7 @@ namespace GatherBuddy.Plugin
         /// </summary>
         /// <remarks>🔴 只攔 <see cref="IpcNotReadyError"/>;其餘 <c>IpcError</c> 照樣往上冒。</remarks>
         internal static bool IsBusySafe()
-        {
-            try
-            {
-                return IsBusy();
-            }
-            catch (IpcNotReadyError)
-            {
-                IPCSubscriber.InvalidatePresence(InternalName);
-                return false;
-            }
-        }
+            => IPCSubscriber.CallOr(InternalName, IsBusy, false);
 
         /// <summary>
         /// <see cref="IsBusy"/> 的可分辨版:回 <see langword="false"/> 代表<b>問不到</b>
@@ -482,16 +477,7 @@ namespace GatherBuddy.Plugin
 
         /// <summary><see cref="Abort"/> 的安全版:對端不在＝本來就沒有東西要中止,作廢快取後當作做完。</summary>
         internal static void AbortSafe()
-        {
-            try
-            {
-                Abort();
-            }
-            catch (IpcNotReadyError)
-            {
-                IPCSubscriber.InvalidatePresence(InternalName);
-            }
-        }
+            => IPCSubscriber.CallIfPresent(InternalName, Abort);
 
         /// <summary>
         /// <see cref="AethernetTeleport"/> 的安全版。<b>對端不在時回 <see langword="true"/></b>
@@ -500,17 +486,7 @@ namespace GatherBuddy.Plugin
         /// 會因為 Lifestream 已經不在而走別的分支。
         /// </summary>
         internal static bool AethernetTeleportSafe(string name)
-        {
-            try
-            {
-                return AethernetTeleport(name);
-            }
-            catch (IpcNotReadyError)
-            {
-                IPCSubscriber.InvalidatePresence(InternalName);
-                return true;
-            }
-        }
+            => IPCSubscriber.CallOr(InternalName, AethernetTeleport, name, true);
 
         [EzIPC("Lifestream.ExecuteCommand", applyPrefix: false)]
         internal static readonly Action<string> ExecuteCommand;
