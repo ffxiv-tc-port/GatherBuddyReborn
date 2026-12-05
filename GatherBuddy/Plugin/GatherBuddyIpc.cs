@@ -214,13 +214,7 @@ public sealed class GatherBuddyIpc : IDisposable
             return true;
         }
 
-        manager.AddItem(list, item);
-        if (!list.Quantities.ContainsKey(item))
-            return false;
-
-        if (amount > 1)
-            manager.ChangeQuantity(list, item, amount);
-        return true;
+        return AddNewItem(manager, list, item, amount);
     }
 
     private bool SetQuantityOnFramework(uint itemId, int quantity)
@@ -249,7 +243,12 @@ public sealed class GatherBuddyIpc : IDisposable
         if (!TryFindGatherable(itemId, out var item))
             return false;
 
-        list ??= GetOrCreateIpcList(manager);
+        return AddNewItem(manager, list ?? GetOrCreateIpcList(manager), item, amount);
+    }
+
+    // AddItem 不回報成敗，加完再確認真的在清單上。
+    private static bool AddNewItem(AutoGatherListsManager manager, AutoGatherList list, IGatherable item, uint amount)
+    {
         manager.AddItem(list, item);
         if (!list.Quantities.ContainsKey(item))
             return false;
@@ -275,7 +274,10 @@ public sealed class GatherBuddyIpc : IDisposable
             .ToList();
 
     private static bool IsReachableTreasureMap(Gatherable gatherable)
-        => gatherable.IsTreasureMap && gatherable.NodeList.SelectMany(n => n.WorldPositions.Values).SelectMany(p => p).Any();
+        => gatherable.IsTreasureMap && HasWorldPosition(gatherable);
+
+    private static bool HasWorldPosition(Gatherable gatherable)
+        => gatherable.NodeList.SelectMany(n => n.WorldPositions.Values).SelectMany(p => p).Any();
 
     private int GatherTreasureMapOnFramework(uint itemId)
     {
@@ -420,8 +422,7 @@ public sealed class GatherBuddyIpc : IDisposable
     /// </summary>
     private static bool TryFindGatherable(uint itemId, out IGatherable item)
     {
-        if (GatherBuddy.GameData.Gatherables.TryGetValue(itemId, out var gatherable)
-         && gatherable.NodeList.SelectMany(n => n.WorldPositions.Values).SelectMany(p => p).Any())
+        if (GatherBuddy.GameData.Gatherables.TryGetValue(itemId, out var gatherable) && HasWorldPosition(gatherable))
         {
             item = gatherable;
             return true;
