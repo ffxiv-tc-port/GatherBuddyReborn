@@ -730,7 +730,7 @@ public partial class Interface
                 return;
 
             var cur = (int)current;
-            ImGui.SetNextItemWidth(90 * ImGuiHelpers.GlobalScale);
+            ImGui.SetNextItemWidth(90f.Scale());
             if (ImGui.Combo(label, ref cur, AlarmCache.SoundIdNames))
                 setter((Sounds)cur);
             ImGuiUtil.HoverTooltip(description);

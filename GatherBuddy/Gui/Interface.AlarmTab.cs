@@ -1,4 +1,5 @@
-﻿using System;
+﻿using ECommons.ImGuiMethods;
+using System;
 using System.Linq;
 using System.Numerics;
 using Dalamud.Interface;
@@ -215,7 +216,7 @@ public partial class Interface
 
         ImGui.TableNextColumn();
         var idx = alarm.SoundId.ToIdx();
-        ImGui.SetNextItemWidth(85 * ImGuiHelpers.GlobalScale);
+        ImGui.SetNextItemWidth(85f.Scale());
         if (ImGui.Combo("##Sound", ref idx, AlarmCache.SoundIdNames))
         {
             var sound = AlarmCache.SoundIds[idx];
@@ -232,7 +233,7 @@ public partial class Interface
         ImGui.TableNextColumn();
         var (_, time) = AlarmManager.GetUptime(alarm);
         var now  = GatherBuddy.Time.ServerTime.AddSeconds(alarm.SecondOffset);
-        var size = Vector2.UnitX * 150 * ImGuiHelpers.GlobalScale;
+        var size = Vector2.UnitX * 150f.Scale();
         if (time.Start > now)
             ImGuiUtil.DrawTextButton(TimeInterval.DurationString(time.Start, now, false), size, ColorId.WarningBg.Value());
         else
@@ -276,7 +277,7 @@ public partial class Interface
 
     private void DrawAlarmTable(AlarmGroup group, int _)
     {
-        var width = SetInputWidth * 3.35f + ImGui.GetFrameHeight() * 3 + (85 + 150) * ImGuiHelpers.GlobalScale + ItemSpacing.X * 8;
+        var width = SetInputWidth * 3.35f + ImGui.GetFrameHeight() * 3 + (85f + 150f).Scale() + ItemSpacing.X * 8;
         using var table = ImRaii.Table("##alarms", 9, ImGuiTableFlags.SizingFixedFit | ImGuiTableFlags.NoKeepColumnsVisible,
             Vector2.UnitX * width);
         if (!table)
@@ -306,7 +307,7 @@ public partial class Interface
         ImGui.TableNextColumn();
         ImGui.Checkbox("##print", ref _alarmCache.NewPrintMessage);
         ImGui.TableNextColumn();
-        ImGui.SetNextItemWidth(85 * ImGuiHelpers.GlobalScale);
+        ImGui.SetNextItemWidth(85f.Scale());
         ImGui.Combo("##Sound", ref _alarmCache.NewSoundIdx, AlarmCache.SoundIdNames);
     }
 

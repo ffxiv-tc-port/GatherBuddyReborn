@@ -1,4 +1,5 @@
-﻿using System;
+﻿using ECommons.ImGuiMethods;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
@@ -108,8 +109,8 @@ public class GatherWindow : Window
 
         ImGui.Text(TooltipText(loc, time));
         ImGui.NewLine();
-        extendedFish.SetTooltip(loc?.Territory ?? Territory.Invalid, ImGuiHelpers.ScaledVector2(40, 40), ImGuiHelpers.ScaledVector2(20, 20),
-            ImGuiHelpers.ScaledVector2(30,                                                          30),
+        extendedFish.SetTooltip(loc?.Territory ?? Territory.Invalid, new Vector2(40, 40).Scale(), new Vector2(20, 20).Scale(),
+            new Vector2(30, 30).Scale(),
             false);
     }
 

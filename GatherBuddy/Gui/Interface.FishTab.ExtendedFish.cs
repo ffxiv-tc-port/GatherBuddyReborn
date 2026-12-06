@@ -1,4 +1,5 @@
-﻿using Dalamud.Interface.Textures;
+﻿using ECommons.ImGuiMethods;
+using Dalamud.Interface.Textures;
 using Dalamud.Interface.Utility;
 using ECommons.LanguageHelpers;
 using GatherBuddy.Classes;
@@ -501,14 +502,14 @@ public partial class Interface
                     ImGui.Image(wrap.Handle, size);
                 else
                     ImGui.Dummy(size);
-                style.Push(ImGuiStyleVar.ItemSpacing, new Vector2(3 * ImGuiHelpers.GlobalScale, 0));
+                style.Push(ImGuiStyleVar.ItemSpacing, new Vector2(3f.Scale(), 0));
                 ImGui.SameLine();
                 ImGui.SetCursorPosY(pos + offset);
                 ImUtf8.Text(predator.Name);
                 var uptime = GatherBuddy.UptimeManager.NextUptime(predator.Fish, territory, GatherBuddy.Time.ServerTime);
                 if (uptime != TimeInterval.Always)
                 {
-                    style.Push(ImGuiStyleVar.ItemSpacing, new Vector2(10 * ImGuiHelpers.GlobalScale, 0));
+                    style.Push(ImGuiStyleVar.ItemSpacing, new Vector2(10f.Scale(), 0));
                     ImGui.SameLine();
                     ImGui.SetCursorPosY(pos + offset);
                     DrawTimeInterval(uptime, false, false);

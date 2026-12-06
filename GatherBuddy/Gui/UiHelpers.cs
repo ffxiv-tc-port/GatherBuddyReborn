@@ -1,4 +1,5 @@
-﻿using System;
+﻿using ECommons.ImGuiMethods;
+using System;
 using System.IO;
 using System.Linq;
 using System.Numerics;
@@ -145,7 +146,7 @@ public partial class Interface
         ImUtf8.Text("?? / ?? ?? Visible".Loc(table.CurrentItems, table.TotalItems, name));
         if (table.TotalColumns != table.VisibleColumns)
         {
-            ImGui.SameLine(0, 50 * ImGuiHelpers.GlobalScale);
+            ImGui.SameLine(0, 50f.Scale());
             ImUtf8.Text($"{table.TotalColumns - table.VisibleColumns} Columns Hidden");
         }
 
@@ -153,7 +154,7 @@ public partial class Interface
         {
             if (File.Exists(GatherBuddy.GameData.OverrideFile))
             {
-                ImGui.SameLine(0, 50 * ImGuiHelpers.GlobalScale);
+                ImGui.SameLine(0, 50f.Scale());
                 if (ImUtf8.SmallButton("Reimport Fish Overrides") && GatherBuddy.GameData.ReimportOverrides())
                 {
                     GatherBuddy.UptimeManager.ResetModifiedUptimes();
@@ -179,7 +180,7 @@ public partial class Interface
 
             if (GatherBuddy.GameData.OverriddenFish > 0)
             {
-                ImGui.SameLine(0, 50 * ImGuiHelpers.GlobalScale);
+                ImGui.SameLine(0, 50f.Scale());
                 ImUtf8.Text($"{GatherBuddy.GameData.OverriddenFish} Fish Overridden");
             }
         }
@@ -193,8 +194,8 @@ public partial class Interface
             return;
 
         var textSize   = ImGui.CalcTextSize(text.Loc()).X;
-        var buttonSize = new Vector2(Math.Max(200, textSize) * ImGuiHelpers.GlobalScale, ImGui.GetFrameHeight());
-        var padding    = ImGuiHelpers.ScaledVector2(9, 9);
+        var buttonSize = new Vector2(Math.Max(200f.Scale(), textSize), ImGui.GetFrameHeight());
+        var padding    = new Vector2(9, 9).Scale();
 
         ImGui.SetCursorPos(ImGui.GetWindowSize() - buttonSize - padding);
         using var child = ImRaii.Child("##clippyChild", buttonSize, false, ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoDecoration);
@@ -215,7 +216,7 @@ public partial class Interface
           + "Control + Shift + Right-Click to permanently hide this button.").Loc());
 
         color.Pop();
-        var windowSize = new Vector2(1024 * ImGuiHelpers.GlobalScale,
+        var windowSize = new Vector2(1024f.Scale(),
             ImGui.GetTextLineHeightWithSpacing() * 13 + 2 * ImGui.GetFrameHeightWithSpacing());
         ImGui.SetNextWindowSize(windowSize);
         ImGui.SetNextWindowPos((ImGui.GetIO().DisplaySize - windowSize) / 2);

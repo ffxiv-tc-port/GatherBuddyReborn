@@ -1,4 +1,5 @@
-﻿using System;
+﻿using ECommons.ImGuiMethods;
+using System;
 using System.Collections.Generic;
 using GatherBuddy.Interfaces;
 using GatherBuddy.Time;
@@ -182,7 +183,7 @@ public partial class Interface
         using var group  = ImRaii.Group();
         using var id     = ImRaii.PushId(label);
         ImGui.SetNextItemWidth(width);
-        using var style  = ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, Vector2.One * 2 * ImGuiHelpers.GlobalScale);
+        using var style  = ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, Vector2.One * 2f.Scale());
         var       change = ImGui.DragInt("##hour", ref hour, 0.05f, 0, RealTime.HoursPerDay - 1, "%02d", ImGuiSliderFlags.AlwaysClamp);
         var       done   = ImGui.IsItemDeactivatedAfterEdit();
         ImGui.SameLine();
@@ -206,7 +207,7 @@ public partial class Interface
 
     private void DrawTimeInput(int fromValue, int toValue, Action<int, int> setter, Action? onEditFinished = null)
     {
-        var       width = 20 * ImGuiHelpers.GlobalScale;
+        var       width = 20f.Scale();
         using var group = ImRaii.Group();
 
         ImGui.Text(" from ".Loc());
@@ -297,7 +298,7 @@ public partial class Interface
         }
         else
         {
-            ImGui.SetNextItemWidth(400 * ImGuiHelpers.GlobalScale);
+            ImGui.SetNextItemWidth(400f.Scale());
             if (ImGui.InputTextWithHint("##annotation", "Annotation...".Loc(), ref annotation, 256, ImGuiInputTextFlags.EnterReturnsTrue)
              && _plugin.GatherGroupManager.ChangeGroupNode(group, i, null, null, null, annotation, false))
                 _plugin.GatherGroupManager.Save();

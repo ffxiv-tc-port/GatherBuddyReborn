@@ -1,4 +1,5 @@
-﻿using Dalamud.Interface.Textures;
+﻿using ECommons.ImGuiMethods;
+using Dalamud.Interface.Textures;
 using Dalamud.Interface.Utility;
 using GatherBuddy.Classes;
 using GatherBuddy.Config;
@@ -285,9 +286,9 @@ public partial class FishTimerWindow
             {
                 window._style.Push(ImGuiStyleVar.ItemSpacing, window._originalSpacing);
                 _fish.SetTooltip(window._spot?.Territory ?? Territory.Invalid,
-                    ImGuiHelpers.ScaledVector2(40, 40),
-                    ImGuiHelpers.ScaledVector2(20, 20),
-                    ImGuiHelpers.ScaledVector2(30, 30), true);
+                    new Vector2(40, 40).Scale(),
+                    new Vector2(20, 20).Scale(),
+                    new Vector2(30, 30).Scale(), true);
                 window._style.Pop();
             }
 

@@ -1,4 +1,5 @@
-﻿using System;
+﻿using ECommons.ImGuiMethods;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -74,7 +75,7 @@ public partial class Interface
                 => record.Gathering.ToString();
 
             public override float Width
-                => 50 * ImGuiHelpers.GlobalScale;
+                => 50f.Scale();
 
             public override int Compare(FishRecord lhs, FishRecord rhs)
                 => lhs.Gathering.CompareTo(rhs.Gathering);
@@ -89,7 +90,7 @@ public partial class Interface
                 => record.Perception.ToString();
 
             public override float Width
-                => 50 * ImGuiHelpers.GlobalScale;
+                => 50f.Scale();
 
             public override int Compare(FishRecord lhs, FishRecord rhs)
                 => lhs.Perception.CompareTo(rhs.Gathering);
@@ -104,7 +105,7 @@ public partial class Interface
                 => record.Amount.ToString();
 
             public override float Width
-                => 35 * ImGuiHelpers.GlobalScale;
+                => 35f.Scale();
 
             public override int Compare(FishRecord lhs, FishRecord rhs)
                 => lhs.Amount.CompareTo(rhs.Amount);
@@ -121,7 +122,7 @@ public partial class Interface
                 => $"{record.Size / 10f:F1}";
 
             public override float Width
-                => 50 * ImGuiHelpers.GlobalScale;
+                => 50f.Scale();
 
             public override int Compare(FishRecord lhs, FishRecord rhs)
                 => lhs.Size.CompareTo(rhs.Size);
@@ -146,7 +147,7 @@ public partial class Interface
                 => item.Flags.HasFlag(Effects.Legacy) ? "Legacy".Loc() : item.ContentIdHash.ToString("X8");
 
             public override float Width
-                => 75 * ImGuiHelpers.GlobalScale;
+                => 75f.Scale();
 
             public override int Compare(FishRecord lhs, FishRecord rhs)
                 => lhs.ContentIdHash.CompareTo(rhs.ContentIdHash);
@@ -158,7 +159,7 @@ public partial class Interface
                 => item.Bait.Name;
 
             public override float Width
-                => 150 * ImGuiHelpers.GlobalScale;
+                => 150f.Scale();
         }
 
         private sealed class SpotHeader : ColumnString<FishRecord>
@@ -167,7 +168,7 @@ public partial class Interface
                 => item.FishingSpot?.Name ?? "Unknown".Loc();
 
             public override float Width
-                => 200 * ImGuiHelpers.GlobalScale;
+                => 200f.Scale();
         }
 
         private sealed class CatchHeader : ColumnString<FishRecord>
@@ -182,7 +183,7 @@ public partial class Interface
                 => record.Catch?.Name[GatherBuddy.Language] ?? "None".Loc();
 
             public override float Width
-                => 200 * ImGuiHelpers.GlobalScale;
+                => 200f.Scale();
 
             public override void DrawColumn(FishRecord record, int idx)
             {
@@ -205,7 +206,7 @@ public partial class Interface
             }
 
             public override float Width
-                => 80 * ImGuiHelpers.GlobalScale;
+                => 80f.Scale();
 
             public override int Compare(FishRecord lhs, FishRecord rhs)
                 => lhs.TimeStamp.CompareTo(rhs.TimeStamp);
@@ -265,7 +266,7 @@ public partial class Interface
                 };
 
             public override float Width
-                => 60 * ImGuiHelpers.GlobalScale;
+                => 60f.Scale();
         }
 
         [Flags]
@@ -329,7 +330,7 @@ public partial class Interface
                 };
 
             public override float Width
-                => 75 * ImGuiHelpers.GlobalScale;
+                => 75f.Scale();
         }
 
         private sealed class DurationHeader : ColumnString<FishRecord>
@@ -338,7 +339,7 @@ public partial class Interface
                 => $"{record.Bite / 1000}.{record.Bite % 1000:D3}";
 
             public override float Width
-                => 50 * ImGuiHelpers.GlobalScale;
+                => 50f.Scale();
 
             public override void DrawColumn(FishRecord record, int _)
                 => ImGuiUtil.RightAlign(ToName(record));
