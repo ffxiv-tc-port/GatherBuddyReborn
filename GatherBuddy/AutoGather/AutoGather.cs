@@ -60,6 +60,8 @@ namespace GatherBuddy.AutoGather
             LoadAutoHookRecord();
             Svc.Chat.CheckMessageHandled += OnMessageHandled;
             Svc.Toasts.QuestToast        += OnQuestToastForFishing;
+            Dalamud.ClientState.Logout   += OnLogout;
+            Dalamud.ClientState.Login    += OnLogin;
             //Svc.AddonLifecycle.RegisterListener(AddonEvent.PreFinalize, "Gathering", OnGatheringFinalize);
             _plugin.FishRecorder.Parser.CaughtFish   += OnFishCaught;
             _plugin.FishRecorder.Parser.BeganFishing += OnBeganFishingForStation;
@@ -278,6 +280,9 @@ namespace GatherBuddy.AutoGather
 
         public void DoAutoGather()
         {
+            // 要在 Sync 之前：登出停用的這一幀，壓制租約就跟著還。
+            HandlePendingLogout();
+
             // 具名壓制租約的續租/歸還。
             // 🔴 放在 !Enabled 的 early return **之前**:停用之後也要走到這裡才還得掉租約
             //    (Enabled 的 setter 已經先還過一次,這裡是「狀態被別的路徑改掉」時的補網)。
@@ -1619,6 +1624,8 @@ namespace GatherBuddy.AutoGather
             _activeItemList.Dispose();
             Svc.Chat.CheckMessageHandled -= OnMessageHandled;
             Svc.Toasts.QuestToast        -= OnQuestToastForFishing;
+            Dalamud.ClientState.Logout   -= OnLogout;
+            Dalamud.ClientState.Login    -= OnLogin;
             _plugin.FishRecorder.Parser.CaughtFish   -= OnFishCaught;
             _plugin.FishRecorder.Parser.BeganFishing -= OnBeganFishingForStation;
             AddonPressGuard.ForceTeardown();
