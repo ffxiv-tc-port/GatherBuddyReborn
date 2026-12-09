@@ -545,8 +545,9 @@ namespace GatherBuddy.Gui
 
                     if (preset.ChooseBestActionsAutomatically && preset.NodeType.Regular)
                     {
-                        if (ImGuiUtil.Checkbox("Hold off spending GP until a node with the best bonuses".Loc(),
-                                ("This setting is for regular nodes only. When enabled, GP would be kept for nodes with bonuses\n"
+                        if (ImGuiUtil.Checkbox("Save GP for best-bonus nodes###GbrSpendGPOnBestNodesOnly".Loc(),
+                                ("Hold off spending GP until a node with the best bonuses" + "\n\n"
+                              + "This setting is for regular nodes only. When enabled, GP would be kept for nodes with bonuses\n"
                               + "that would give the best possible yield per GP spent. Make sure that nodes with +2 integrity,\n"
                               + "+3 yield, and +100% boon chance hidden bonuses do exist, and you can meet their requirements.\n"
                               + "It is ignored if ?? gives +3 bonus, because nothing can beat that.\n"

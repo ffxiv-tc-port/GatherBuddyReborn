@@ -151,8 +151,9 @@ public partial class Interface
 
         // 與 DrawStopNotifyBox / DrawHonkModeBox 刻意分開：桌面通知、喇叭聲、語音是三件事。
         public static void DrawTataruPraiseBox()
-            => DrawCheckbox("Ask Tataru to speak when auto-gather stops on its own (requires TataruPraise)".Loc(),
-                "Needs the TataruPraise plugin installed and its own master switch turned on. Without it this option does nothing at all - no error, no sound. Turning auto-gather off yourself never speaks.".Loc(),
+            => DrawCheckbox("Ask Tataru to speak on auto-stop###GbrTataruPraiseOnStoppedItself".Loc(),
+                ("Ask Tataru to speak when auto-gather stops on its own (requires TataruPraise)" + "\n\n"
+              + "Needs the TataruPraise plugin installed and its own master switch turned on. Without it this option does nothing at all - no error, no sound. Turning auto-gather off yourself never speaks.").Loc(),
                 GatherBuddy.Config.AutoGatherConfig.TataruPraiseOnStoppedItself,
                 b => GatherBuddy.Config.AutoGatherConfig.TataruPraiseOnStoppedItself = b);
 
@@ -245,8 +246,9 @@ public partial class Interface
                 return;
 
             using var indent = ImRaii.PushIndent();
-            DrawCheckbox("Use the preset currently selected in AutoHook".Loc(),
-                "Do not make a preset; AutoHook fishes with the preset you selected there. Make sure that preset casts automatically, otherwise GatherBuddy takes over after 15 seconds.".Loc(),
+            DrawCheckbox("Keep AutoHook's selected preset###GbrAutoHookUseSelectedPreset".Loc(),
+                ("Use the preset currently selected in AutoHook" + "\n\n"
+              + "Do not make a preset; AutoHook fishes with the preset you selected there. Make sure that preset casts automatically, otherwise GatherBuddy takes over after 15 seconds.").Loc(),
                 GatherBuddy.Config.AutoGatherConfig.AutoHookUseSelectedPreset, b => GatherBuddy.Config.AutoGatherConfig.AutoHookUseSelectedPreset = b);
         }
 
