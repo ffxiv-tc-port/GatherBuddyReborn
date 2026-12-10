@@ -191,7 +191,7 @@ namespace GatherBuddy.AutoGather
 
         public unsafe static void DrawMountSelector()
         {
-            ImGui.PushItemWidth(300);
+            ImGui.PushItemWidth(300f.Scale());
             var ps = PlayerState.Instance();
             // GetRowOrDefault 是索引查詢(這裡在 Draw 路徑上);找不到時回傳空字串,落進下面既有的「Mount Roulette」後備。
             var preview = Dalamud.GameData.GetExcelSheet<Mount>()

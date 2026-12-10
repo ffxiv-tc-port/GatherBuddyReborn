@@ -239,7 +239,7 @@ public partial class FishTimerWindow
 
         public void Draw(FishTimerWindow window)
         {
-            var padding = 5 * ImGuiHelpers.GlobalScale;
+            var padding = 5f.Scale();
 
             var timeString = NextUptime == TimeInterval.Always
                 ? null

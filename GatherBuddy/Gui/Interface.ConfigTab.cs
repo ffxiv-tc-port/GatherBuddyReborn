@@ -122,7 +122,7 @@ public partial class Interface
             if (!SettingsSearch.Row("Playback Volume".Loc(), tooltip))
                 return;
 
-            ImGui.SetNextItemWidth(150);
+            ImGui.SetNextItemWidth(150f.Scale());
             var volume = GatherBuddy.Config.AutoGatherConfig.SoundPlaybackVolume;
             if (ImGui.DragInt("Playback Volume".Loc(), ref volume, 1, 0, 100))
             {

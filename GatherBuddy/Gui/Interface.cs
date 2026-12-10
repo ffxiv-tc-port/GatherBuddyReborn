@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Dalamud.Interface.Windowing;
+using ECommons.ImGuiMethods;
 using GatherBuddy.Time;
 using Dalamud.Bindings.ImGui;
 using Functions = GatherBuddy.Plugin.Functions;
@@ -46,7 +47,7 @@ public partial class Interface : Window, IDisposable
         base.PreDraw();
         SetupValues();
         // Skip dalamud size constraints because that would just require unscaling, then scaling.
-        var minSize = new Vector2(MinSize,     17 * ImGui.GetTextLineHeightWithSpacing());
+        var minSize = new Vector2(MinSize.Scale(), 17 * ImGui.GetTextLineHeightWithSpacing());
         var maxSize = new Vector2(MinSize * 4, ImGui.GetIO().DisplaySize.Y * 15 / 16);
         ImGui.SetNextWindowSizeConstraints(minSize, maxSize);
     }

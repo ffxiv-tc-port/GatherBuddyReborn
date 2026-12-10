@@ -3,6 +3,7 @@ using System.Linq;
 using System.Numerics;
 using Dalamud.Interface.Utility;
 using Dalamud.Interface.Windowing;
+using ECommons.ImGuiMethods;
 using GatherBuddy.Config;
 using GatherBuddy.Gui;
 using GatherBuddy.SeFunctions;
@@ -255,7 +256,7 @@ public partial class FishTimerWindow : Window, IDisposable
         _style.Push(ImGuiStyleVar.WindowPadding, Vector2.Zero);
         _lineHeight = ImGui.GetFrameHeight();
         _iconSize   = new Vector2(_lineHeight);
-        _textMargin = 5 * ImGuiHelpers.GlobalScale;
+        _textMargin = 5f.Scale();
         _textLines  = 2 * ImGui.GetTextLineHeightWithSpacing() + ImGuiHelpers.GlobalScale;
         _maxListHeight = _maxNumLines * (_lineHeight + _itemSpacing.Y)
           + _textLines
@@ -263,7 +264,7 @@ public partial class FishTimerWindow : Window, IDisposable
         _listHeight = _availableFish.Length * (_lineHeight + _itemSpacing.Y) + _textLines;
         SizeConstraints = new WindowSizeConstraints
         {
-            MinimumSize = new Vector2(225,  _maxListHeight / ImGuiHelpers.GlobalScale),
+            MinimumSize = new Vector2(225 * ImGui.GetFontSize() / 16 / ImGuiHelpers.GlobalScale, _maxListHeight / ImGuiHelpers.GlobalScale),
             MaximumSize = new Vector2(2000, _maxListHeight / ImGuiHelpers.GlobalScale),
         };
         Flags = GatherBuddy.Config.FishTimerEdit ? EditFlags : NormalFlags;

@@ -5,6 +5,7 @@ using System.Linq;
 using System.Numerics;
 using System.Text;
 using Dalamud.Interface.Utility;
+using ECommons.ImGuiMethods;
 using ECommons.LanguageHelpers;
 using GatherBuddy.Classes;
 using GatherBuddy.Enums;
@@ -337,7 +338,7 @@ public partial class Interface
         const float leftMargin   = 40f;
         const float bottomMargin = 30f;
         const int   yTicks       = 5;
-        var         padding      = 5 * ImGuiHelpers.GlobalScale;
+        var         padding      = 5f.Scale();
 
         var colorPalette = new List<Vector4>
         {
@@ -484,7 +485,7 @@ public partial class Interface
         const float leftMargin   = 40f;
         const float bottomMargin = 30f;
         const int   yTicks       = 5;
-        var         padding      = 5 * ImGuiHelpers.GlobalScale;
+        var         padding      = 5f.Scale();
 
         var baitIds    = entries.Select(e => e.BaitId).Distinct().OrderBy(id => id).ToList();
         var baitColors = new Dictionary<uint, Vector4>();

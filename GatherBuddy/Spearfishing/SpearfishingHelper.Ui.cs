@@ -2,6 +2,7 @@
 using System.Numerics;
 using Dalamud.Interface.Utility;
 using Dalamud.Interface.Windowing;
+using ECommons.ImGuiMethods;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 using GatherBuddy.Classes;
 using GatherBuddy.Config;
@@ -67,7 +68,7 @@ public partial class SpearfishingHelper : Window
         if (!child)
             return;
 
-        var iconSize = ImGuiHelpers.ScaledVector2(_iconSize, _iconSize);
+        var iconSize = new Vector2(_iconSize, _iconSize).Scale();
         foreach (var fish in _currentSpot.Items)
         {
             var name = fish.Name[GatherBuddy.Language];
@@ -133,13 +134,15 @@ public partial class SpearfishingHelper : Window
 
         var padding = ImGui.GetStyle().WindowPadding / ImGuiHelpers.GlobalScale;
         var spacing = ImGui.GetStyle().ItemSpacing / ImGuiHelpers.GlobalScale;
-        var y       = padding.Y * 1.5f + (spacing.Y + _iconSize) * _currentSpot.Items.Length;
+        // ListSize 會再乘 GlobalScale，圖示邊長要先換成同一個單位。
+        var icon    = _iconSize.Scale() / ImGuiHelpers.GlobalScale;
+        var y       = padding.Y * 1.5f + (spacing.Y + icon) * _currentSpot.Items.Length;
         var xIcons = padding.X * 2
-          + (spacing.X + _iconSize) * 3
+          + (spacing.X + icon) * 3
           + _currentSpot.Items.Max(i => ImGui.CalcTextSize(i.Name[GatherBuddy.Language]).X) / ImGuiHelpers.GlobalScale;
         var xText = padding.X * 2
           + spacing.X
-          + _iconSize
+          + icon
           + _currentSpot.Items.Max(i => ImGui.CalcTextSize($"{i.Name[GatherBuddy.Language]} ({i.Size.ToName()} and {i.Speed.ToName()})").X)
           / ImGuiHelpers.GlobalScale;
         _listSizeIcons = new Vector2(xIcons, y);
