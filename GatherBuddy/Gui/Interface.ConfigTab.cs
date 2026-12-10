@@ -630,6 +630,11 @@ public partial class Interface
                 "Permanently hide the GatherClippy Button in the Gatherables and Fish tabs.".Loc(),
                 GatherBuddy.Config.HideClippy, v => GatherBuddy.Config.HideClippy = v);
 
+        public static void DrawShowDebugTabBox()
+            => DrawCheckbox("Show Debug Tab".Loc(),
+                "Show the Debug tab in this window. It only holds developer diagnostics; hiding it does not turn off any feature or command.".Loc(),
+                GatherBuddy.Config.ShowDebugTab, v => GatherBuddy.Config.ShowDebugTab = v);
+
         private static string ChatInformationString
             => ("Note that the message only gets printed to your chat log, regardless of the selected channel"
           + " - other people will not see your 'Say' message.").Loc();
@@ -1184,10 +1189,6 @@ public partial class Interface
         {
             if (SettingsSearch.Group("General".Loc() + "##autoGeneral"))
             {
-                ConfigFunctions.DrawHonkModeBox();
-                ConfigFunctions.DrawHonkVolumeSlider();
-                ConfigFunctions.DrawStopNotifyBox();
-                ConfigFunctions.DrawTataruPraiseBox();
                 ConfigFunctions.DrawAutoResumeAfterReloadBox();
                 if (SettingsSearch.Row("Select Mount".Loc()))
                     AutoGatherUI.DrawMountSelector();
@@ -1203,6 +1204,16 @@ public partial class Interface
                 ConfigFunctions.DrawSneakBeforeFishingBox();
                 ConfigFunctions.DrawFishWithAutoHookBox();
                 ConfigFunctions.DrawAlwaysMapsBox();
+                SettingsSearch.EndGroup();
+            }
+
+            // 標籤只用 "##"：SettingsSearch 的搜尋標題會在標籤後接 "###"，標籤自帶 "###" 會和平常的節點同 ID。
+            if (SettingsSearch.Group("Notifications##autoNotifications".Loc()))
+            {
+                ConfigFunctions.DrawHonkModeBox();
+                ConfigFunctions.DrawHonkVolumeSlider();
+                ConfigFunctions.DrawStopNotifyBox();
+                ConfigFunctions.DrawTataruPraiseBox();
                 SettingsSearch.EndGroup();
             }
 
@@ -1298,6 +1309,7 @@ public partial class Interface
                 ConfigFunctions.DrawShowStatusLineBox();
                 ConfigFunctions.DrawHideClippyBox();
                 ConfigFunctions.DrawMainInterfaceHotkeyInput();
+                ConfigFunctions.DrawShowDebugTabBox();
                 SettingsSearch.EndGroup();
             }
 

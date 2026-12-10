@@ -72,7 +72,9 @@ public partial class Interface : Window, IDisposable
         DrawLocationsTab();
         DrawRecordTab();
         DrawStatsPageTab();
-        DrawDebugTab();
+        // 只藏分頁：除錯指令與 DebugMode 不經過這裡，分頁沒選中時本來就什麼都不跑。
+        if (GatherBuddy.Config.ShowDebugTab)
+            DrawDebugTab();
     }
 
     public void UpdateFlags()
