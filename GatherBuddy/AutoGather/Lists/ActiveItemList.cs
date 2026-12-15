@@ -42,6 +42,9 @@ namespace GatherBuddy.AutoGather.Lists
 
         private readonly List<Fish> _skippedFish = [];
 
+        // 上次更新時通過目標過濾（竿釣、非靈天氣、伺服器限制）且等得到時段的魚，不論現在是否在時段內。
+        private readonly List<(Fish Fish, uint Quantity)> _waitableFish = [];
+
         /// <summary>
         /// 上次更新清單時還要採、但自動採集做不到而不進目標清單的魚（刺魚，或沒有任何釣場）。每次更新整份重算，只在當下讀。
         /// </summary>
@@ -72,6 +75,13 @@ namespace GatherBuddy.AutoGather.Lists
                 for (var i = 0; i < items.Count; i++)
                 {
                     if (NeedsGathering(items[i]))
+                        return true;
+                }
+
+                // 只認目標過濾會放行的魚：被擋掉的（刺魚、靈天氣魚、時段無效）算進來就會一直空等。
+                for (var i = 0; i < _waitableFish.Count; i++)
+                {
+                    if (NeedsGathering(_waitableFish[i]))
                         return true;
                 }
 
@@ -372,7 +382,7 @@ namespace GatherBuddy.AutoGather.Lists
             _skippedFish.Clear();
             _skippedFish.AddRange(_listsManager.ActiveFish.Where(x => !CanAutoFish(x.Fish)).Where(NeedsGathering).Select(x => x.Fish));
 
-            var fish = _listsManager.ActiveFish
+            var fishCandidates = _listsManager.ActiveFish
                 // 所有採集目標都從這裡來：目標裡的魚一定是有釣場的竿釣魚，
                 // 下面取第一個釣場、後面「是魚就走竿釣」的分支才成立。
                 .Where(x => CanAutoFish(x.Fish))
@@ -384,6 +394,17 @@ namespace GatherBuddy.AutoGather.Lists
                 .Select(x => (x.Fish, x.Quantity, PreferredLocation: _listsManager.GetPreferredLocation(x.Fish) ?? x.Fish.FishingSpots.First()))
                 .Select(x => (x.Fish, x.PreferredLocation, Time: GatherBuddy.UptimeManager.NextUptime(x.Fish, adjustedServerTime).interval,
                     x.Quantity))
+                .ToList();
+
+            // Invalid＝資料不足或 100 天內等不到對的天氣，等下去也不會進目標清單。
+            _waitableFish.Clear();
+            foreach (var candidate in fishCandidates)
+            {
+                if (candidate.Time != TimeInterval.Invalid)
+                    _waitableFish.Add((candidate.Fish, candidate.Quantity));
+            }
+
+            var fish = fishCandidates
                 .Where(x => x.Time.InRange(adjustedServerTime))
                 .GroupBy(x => x.Fish, x => x, (_, g) => g
                     // Order by end time, longest first as in the original UptimeManager.NextUptime().
@@ -565,6 +586,7 @@ namespace GatherBuddy.AutoGather.Lists
             _gatherableItems.Clear();
             _gatherableItems.TrimExcess();
             _skippedFish.Clear();
+            _waitableFish.Clear();
             _teleportationCosts.Clear();
             _teleportationCosts.TrimExcess();
         }
