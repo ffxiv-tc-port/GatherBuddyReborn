@@ -45,6 +45,10 @@ namespace GatherBuddy.AutoGather.Lists
         // 上次更新時通過目標過濾（竿釣、非靈天氣、伺服器限制）且等得到時段的魚，不論現在是否在時段內。
         private readonly List<(Fish Fish, uint Quantity)> _waitableFish = [];
 
+        // 上次更新時至少有一個採集點通過目標過濾（伺服器限制、等級、採集職業、有出現時段）的採集品，
+        // 不論現在是否在時段內、剛採過或藏寶圖配額未到。
+        private readonly List<(Gatherable Item, uint Quantity)> _waitableItems = [];
+
         /// <summary>
         /// 上次更新清單時還要採、但自動採集做不到而不進目標清單的魚（刺魚，或沒有任何釣場）。每次更新整份重算，只在當下讀。
         /// </summary>
@@ -71,17 +75,32 @@ namespace GatherBuddy.AutoGather.Lists
         {
             get
             {
+                // 只認目標過濾會放行的：被擋掉的（等級不夠、不在原本伺服器、刺魚、靈天氣魚、時段無效）算進來就會一直空等。
+                for (var i = 0; i < _waitableItems.Count; i++)
+                {
+                    if (NeedsGathering(_waitableItems[i]))
+                        return true;
+                }
+
+                for (var i = 0; i < _waitableFish.Count; i++)
+                {
+                    if (NeedsGathering(_waitableFish[i]))
+                        return true;
+                }
+
+                return false;
+            }
+        }
+
+        /// <summary>清單裡還有沒採夠的採集品，不論目標過濾放不放行（不含魚）。</summary>
+        internal bool HasPendingGatherables
+        {
+            get
+            {
                 var items = _listsManager.ActiveItems;
                 for (var i = 0; i < items.Count; i++)
                 {
                     if (NeedsGathering(items[i]))
-                        return true;
-                }
-
-                // 只認目標過濾會放行的魚：被擋掉的（刺魚、靈天氣魚、時段無效）算進來就會一直空等。
-                for (var i = 0; i < _waitableFish.Count; i++)
-                {
-                    if (NeedsGathering(_waitableFish[i]))
                         return true;
                 }
 
@@ -331,12 +350,10 @@ namespace GatherBuddy.AutoGather.Lists
             var       territoryId        = _lastTerritoryId;
             DateTime? nextAllowance      = null;
 
-            var nodes = _listsManager.ActiveItems
+            var nodeCandidates = _listsManager.ActiveItems
                 // Filter out items that are already gathered.
                 .Where(NeedsGathering)
                 .Where(x => (RequiresHomeWorld(x) && Functions.OnHomeWorld()) || !RequiresHomeWorld(x))
-                // If treasure map, only gather if the allowance is up.
-                .Where(x => !x.Item.IsTreasureMap || (nextAllowance ??= DiscipleOfLand.NextTreasureMapAllowance) < adjustedServerTime.DateTime)
                 // Fetch preferred location.
                 .Select(x => (x.Item, x.Quantity, PreferredLocation: _listsManager.GetPreferredLocation(x.Item)))
                 // Flatten node list add calculate the next uptime.
@@ -349,6 +366,20 @@ namespace GatherBuddy.AutoGather.Lists
                     GatheringType.Botanist => info.Node.Level <= botanistLevel,
                     _                      => false
                 })
+                .ToList();
+
+            // 藏寶圖配額與「剛採過」會隨時間解除＝要等；Never＝這個點根本沒有出現時段，等下去也不會進目標清單。
+            _waitableItems.Clear();
+            foreach (var candidate in nodeCandidates)
+            {
+                if (candidate.Time != TimeInterval.Never
+                 && (_waitableItems.Count == 0 || !ReferenceEquals(_waitableItems[^1].Item, candidate.Item)))
+                    _waitableItems.Add((candidate.Item, candidate.Quantity));
+            }
+
+            var nodes = nodeCandidates
+                // If treasure map, only gather if the allowance is up.
+                .Where(x => !x.Item.IsTreasureMap || (nextAllowance ??= DiscipleOfLand.NextTreasureMapAllowance) < adjustedServerTime.DateTime)
                 // Remove nodes that are not up.
                 .Where(x => x.Time.InRange(adjustedServerTime))
                 // Remove nodes that are already gathered.
@@ -587,6 +618,7 @@ namespace GatherBuddy.AutoGather.Lists
             _gatherableItems.TrimExcess();
             _skippedFish.Clear();
             _waitableFish.Clear();
+            _waitableItems.Clear();
             _teleportationCosts.Clear();
             _teleportationCosts.TrimExcess();
         }

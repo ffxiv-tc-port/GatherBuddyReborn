@@ -566,7 +566,8 @@ namespace GatherBuddy.AutoGather
                 EndAutoHookFishing("沒有可採集的目標", true);
                 if (!_activeItemList.HasItemsToGather)
                 {
-                    AbortAutoGather(reason: NoticeOnlySkippedFishLeft() ?? "Nothing left to gather.");
+                    // 還有被目標過濾擋掉的採集品（等級不夠等）時不能說「只剩略過的魚」。
+                    AbortAutoGather(reason: (_activeItemList.HasPendingGatherables ? null : NoticeOnlySkippedFishLeft()) ?? "Nothing left to gather.");
                     return;
                 }
 
