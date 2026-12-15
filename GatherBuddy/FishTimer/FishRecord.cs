@@ -120,6 +120,10 @@ public partial class FishRecord
     [NotMapped]
     [IgnoreMember]
     [JsonIgnore]
+    // ⚠️ _worldId 是持久化值（寫進釣魚紀錄檔），世界合併／改版後可能已不存在於本地資料表，
+    // 而這裡用的是裸 GetRow —— Lumina 查無此列時會擲例外。目前全 repo 沒有任何地方讀寫
+    // 這個屬性（一律直接用 _worldId），所以刻意不改行為；但將來要接上讀取端時，
+    // 一定要改成 GetRowOrDefault 並判空，否則舊紀錄會讓呼叫端整個炸掉。
     public World World
     {
         get => Dalamud.GameData.GetExcelSheet<World>().GetRow(_worldId);
@@ -174,6 +178,13 @@ public partial class FishRecord
     [IgnoreMember]
     public bool HasSpot
         => _fishingSpot != 0;
+
+    /// <summary>釣場 id（同 <see cref="FishingSpot"/> 的 Id），不查 GameData 字典；挑站位時整表掃描用。</summary>
+    [NotMapped]
+    [IgnoreMember]
+    [JsonIgnore]
+    internal uint FishingSpotId
+        => _fishingSpot;
 
     [NotMapped]
     [IgnoreMember]
@@ -273,27 +284,6 @@ public partial class FishRecord
 
     public bool NothingHooked()
         => Hook == HookSet.None && Tug != BiteType.None;
-
-    public SimpleFishRecord ToSimpleRecord()
-    {
-        var newRecord = new SimpleFishRecord();
-        newRecord.Id          = Id;
-        newRecord.BaitId      = _bait;
-        newRecord.CatchId     = _catch;
-        newRecord.Timestamp   = _timeStamp;
-        newRecord.Effects     = Flags;
-        newRecord.Bite        = Bite;
-        newRecord.Perception  = Perception;
-        newRecord.Gathering   = Gathering;
-        newRecord.FishingSpot = _fishingSpot;
-        newRecord.TugAndHook  = _tugAndHook;
-        newRecord.Amount      = Amount;
-        newRecord.PositionX   = _x;
-        newRecord.PositionY   = _y;
-        newRecord.PositionZ   = _z;
-        newRecord.Rotation    = _rotation;
-        return newRecord;
-    }
 
     public static FishRecord FromSimpleRecord(SimpleFishRecord simpleRecord)
     {

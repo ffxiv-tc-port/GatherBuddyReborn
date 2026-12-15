@@ -58,8 +58,6 @@ public partial class FishRecorder : IDisposable
     {
         Disable();
         Parser.Dispose();
-        StopRemoteRecordsRequests();
-        WriteRemoteFile();
         if (Changes > 0)
             WriteFile();
     }
@@ -67,7 +65,6 @@ public partial class FishRecorder : IDisposable
     private void AddUnchecked(FishRecord record)
     {
         Records.Add(record);
-        RecordsToUpload.Enqueue(record);
         AddRecordToTimes(record);
         AddChanges();
     }

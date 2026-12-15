@@ -8,6 +8,7 @@ using System.Collections.Generic;
 using Dalamud.Game.ClientState.Objects.Enums;
 using ECommons;
 using ECommons.DalamudServices;
+using ECommons.LanguageHelpers;
 using ECommons.Throttlers;
 using GatherBuddy.AutoGather.AtkReaders;
 using GatherBuddy.AutoGather.Helpers;
@@ -110,7 +111,7 @@ namespace GatherBuddy.AutoGather
         }
 
 
-        private unsafe void DoActionTasks(IEnumerable<GatherTarget> target)
+        private unsafe void DoActionTasks(IReadOnlyList<GatherTarget> target)
         {
             if (MasterpieceReader?.IsValid == true)
             {
@@ -136,7 +137,8 @@ namespace GatherBuddy.AutoGather
 
         public FishingState LastState = FishingState.None;
 
-        private void DoFishingTasks(IEnumerable<GatherTarget> targets)
+        /// <param name="verifiedStation">到點且確認能拋竿時的站位；只有這時才會開始交給 AutoHook。</param>
+        private void DoFishingTasks(IEnumerable<GatherTarget> targets, System.Numerics.Vector3? verifiedStation = null)
         {
             var state  = GatherBuddy.EventFramework.FishingState;
             var config = MatchConfigPreset(targets.First(t => t.Fish != null).Fish!);
@@ -145,6 +147,9 @@ namespace GatherBuddy.AutoGather
                 TaskManager.DelayNext(1000);
                 return;
             }
+
+            if (FishingByAutoHook(targets.First(t => t.Fish != null), verifiedStation))
+                return;
 
             if (EzThrottler.Throttle("GBR Fishing", 500))
             {
@@ -177,11 +182,21 @@ namespace GatherBuddy.AutoGather
         {
             LureSuccess = false;
 
+            // 讀不到咬鉤力道就不拋竿：拋了也不會提鉤，只會一直浪費魚餌。
+            if (!GatherBuddy.TugType.IsAvailable)
+            {
+                Communicator.PrintError("[GatherBuddy Reborn] 遊戲改版後讀不到咬鉤力道，自動釣魚無法繼續。請等插件更新。");
+                AbortAutoGather(reason: "遊戲改版後讀不到咬鉤力道，自動釣魚停用。");
+                TaskManager.DelayNext(1000);
+                return;
+            }
+
             var bait = GetCorrectBaitId(target);
             if (bait == 0)
             {
                 Communicator.Print($"No bait found in inventory. Auto-fishing cannot continue.");
-                AbortAutoGather();
+                AbortAutoGather(reason: "No bait found in inventory.");
+                return;
             }
 
             if (bait != GatherBuddy.CurrentBait.Current)
@@ -191,19 +206,23 @@ namespace GatherBuddy.AutoGather
                 {
                     case CurrentBait.ChangeBaitReturn.InvalidBait:
                         Svc.Log.Error("Invalid bait selected: " + bait);
-                        AbortAutoGather();
+                        AbortAutoGather(reason: "The selected bait is invalid.");
                         break;
                     case CurrentBait.ChangeBaitReturn.NotInInventory:
                         Communicator.Print(
                             $"Bait '{target.Fish!.InitialBait.Name}' for fish '{target.Fish!.Name[GatherBuddy.Language]}' not in inventory. Auto-fishing cannot continue.");
-                        AbortAutoGather();
+                        AbortAutoGather(reason: "The required bait is not in your inventory.");
                         break;
                     case CurrentBait.ChangeBaitReturn.Success:
                     case CurrentBait.ChangeBaitReturn.AlreadyEquipped:
                         break;
                     case CurrentBait.ChangeBaitReturn.UnknownError:
                         Svc.Log.Error("Unknown error when switching bait. Auto-gather cannot continue.");
-                        AbortAutoGather();
+                        AbortAutoGather(reason: "Could not switch bait.");
+                        break;
+                    case CurrentBait.ChangeBaitReturn.Unavailable:
+                        // 不停下來的話會每秒重試一次換餌、永遠不拋竿。
+                        AbortAutoGather(reason: "遊戲改版後換餌功能停用，自動釣魚無法換上需要的魚餌。");
                         break;
                 }
 
@@ -315,13 +334,14 @@ namespace GatherBuddy.AutoGather
             }
         }
 
-        private unsafe void DoGatherWindowActions(IEnumerable<GatherTarget> target)
+        private unsafe void DoGatherWindowActions(IReadOnlyList<GatherTarget> target)
         {
             if (GatheringWindowReader == null)
                 return;
 
-            foreach (var t in target)
+            for (var i = 0; i < target.Count; ++i)
             {
+                var t = target[i];
                 //Use The Giving Land out of order to gather random crystals.
                 if (ShouldUseGivingLandOutOfOrder(t.Gatherable))
                 {
@@ -330,8 +350,9 @@ namespace GatherBuddy.AutoGather
                 }
             }
 
-            foreach (var t in target)
+            for (var i = 0; i < target.Count; ++i)
             {
+                var t = target[i];
                 if (!HasGivingLandBuff && ShouldUseLuck(t.Gatherable))
                 {
                     LuckUsed = true;
@@ -371,7 +392,7 @@ namespace GatherBuddy.AutoGather
                                         ActionSequence = task.Result.GetEnumerator();
                                     return task.IsCompleted;
                                 });
-                                AutoStatus = "Calculating best action sequence...";
+                                AutoStatus = "Calculating best action sequence...".Loc();
                                 return;
                             }
                         }
@@ -516,9 +537,9 @@ namespace GatherBuddy.AutoGather
                 return false;
 
             var yield = slot.Yield;
-            if (Dalamud.ClientState.LocalPlayer!.StatusList.Any(s => s.StatusId == Actions.Bountiful.EffectId))
+            if (Dalamud.Objects.LocalPlayer!.StatusList.Any(s => s.StatusId == Actions.Bountiful.EffectId))
                 yield -= 1;
-            if (Dalamud.ClientState.LocalPlayer!.StatusList.Any(s => s.StatusId == Actions.BountifulII.EffectId))
+            if (Dalamud.Objects.LocalPlayer!.StatusList.Any(s => s.StatusId == Actions.BountifulII.EffectId))
                 yield -= CalculateBountifulBonus(slot.Item);
             if (yield < config.SolidAge.MinYieldTotal)
                 return false;
@@ -590,22 +611,46 @@ namespace GatherBuddy.AutoGather
 
         private bool ActivateGatheringBuffs(bool activateTruth)
         {
-            if (!Player.Status.Any(s => s.StatusId == Actions.Prospect.EffectId) && Player.Level >= Actions.Prospect.MinLevel)
+            if (!PlayerHasStatus(Actions.Prospect) && Player.Level >= Actions.Prospect.MinLevel)
             {
                 EnqueueActionWithDelay(() => UseAction(Actions.Prospect));
                 return true;
             }
 
-            if (!Player.Status.Any(s => s.StatusId == Actions.Sneak.EffectId) && Player.Level >= Actions.Sneak.MinLevel)
+            if (!PlayerHasStatus(Actions.Sneak) && Player.Level >= Actions.Sneak.MinLevel)
             {
                 EnqueueActionWithDelay(() => UseAction(Actions.Sneak));
                 return true;
             }
 
-            if (activateTruth && !Player.Status.Any(s => s.StatusId == Actions.Truth.EffectId))
+            if (activateTruth && !PlayerHasStatus(Actions.Truth))
             {
                 EnqueueActionWithDelay(() => UseAction(Actions.Truth));
                 return true;
+            }
+
+            return false;
+        }
+
+        // 等同 Player.Status.Any(s => s.StatusId == action.EffectId)：同樣只看有狀態的格、PlayerState 未載入＝沒有狀態、
+        // EffectId 照樣逐格取（沒有本機角色時一樣擲 ArgumentNullException），只是不建 StatusList／Status 包裝與列舉器。
+        // 指標只在這一次呼叫內使用。
+        private static unsafe bool PlayerHasStatus(Actions.BaseAction action)
+        {
+            var player = Svc.Objects.LocalPlayer;
+            ArgumentNullException.ThrowIfNull(player, "source");
+
+            var manager = ((FFXIVClientStructs.FFXIV.Client.Game.Character.BattleChara*)player.Address)->GetStatusManager();
+            int length  = manager->NumValidStatuses;
+            if (length == 0 || !FFXIVClientStructs.FFXIV.Client.Game.UI.PlayerState.Instance()->IsLoaded)
+                return false;
+
+            var statuses = manager->Status;
+            for (var i = 0; i < length; i++)
+            {
+                var statusId = statuses[i].StatusId;
+                if (statusId != 0 && statusId == action.EffectId)
+                    return true;
             }
 
             return false;

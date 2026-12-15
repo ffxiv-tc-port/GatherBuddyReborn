@@ -94,13 +94,13 @@ public class ContextMenu : IDisposable
             _lastGatherable = args.AddonName switch
             {
                 null                 => HandleSatisfactionSupply(),
-                "ContentsInfoDetail" => CheckGameObjectItem("ContentsInfo", Offsets.ContentsInfoDetailContextItemId), // Provisioning
-                "RecipeNote"         => CheckGameObjectItem("RecipeNote", Offsets.RecipeNoteContextItemId),
-                "RecipeTree"         => CheckGameObjectItem(AgentById(AgentId.RecipeItemContext), Offsets.AgentItemContextItemId),
-                "RecipeMaterialList" => CheckGameObjectItem(AgentById(AgentId.RecipeItemContext), Offsets.AgentItemContextItemId),
+                "ContentsInfoDetail" => HandleContentsTimer(), // Provisioning
+                "RecipeNote"         => HandleRecipeNote(),
+                "RecipeTree"         => HandleRecipeItemContext(),
+                "RecipeMaterialList" => HandleRecipeItemContext(),
                 "GatheringNote"      => CheckGatheringNote(args),
-                "ItemSearch"         => HandleItem((uint)AgentContext.Instance()->UpdateCheckerParam),
-                "ChatLog"            => CheckGameObjectItem("ChatLog", Offsets.ChatLogContextItemId, ValidateChatLogContext),
+                "ItemSearch"         => HandleItemSearch(),
+                "ChatLog"            => HandleChatLog(),
                 _                    => null,
             };
         }
@@ -113,8 +113,8 @@ public class ContextMenu : IDisposable
 
     private static unsafe IGatherable? CheckGatheringNote(IMenuOpenedArgs args)
     {
-        var agent = Dalamud.GameGui.FindAgentInterface("GatheringNote");
-        if (agent == IntPtr.Zero)
+        var agent = AgentFor<AgentGatheringNote>("GatheringNote");
+        if (agent == null)
             return null;
 
         // This seems to be 1 when a location context is opened,
@@ -123,7 +123,25 @@ public class ContextMenu : IDisposable
         if (discriminator != 4)
             return null;
 
-        return HandleItem(*(uint*)(agent + Offsets.GatheringNoteContextItemId));
+        return HandleItem(agent->ContextMenuItemId);
+    }
+
+    /// <summary>
+    /// ItemSearch(市場搜尋)右鍵選單的道具 id 放在 AgentContext.UpdateCheckerParam(+0x17D0)。
+    /// </summary>
+    /// <remarks>
+    /// AgentContext.Instance() 走 AgentModule.Instance(),而後者在 UIModule 尚未建立時回 null
+    /// (CS 手寫實作逐字是 uiModule == null ? null : uiModule-&gt;GetAgentModule())。
+    /// 取不到就回 null —— 與這個 switch 其他分支、以及 HandleSatisfactionSupply
+    /// 的失敗形式一致(這次不掛選單項目,不影響遊戲原本的右鍵選單)。
+    /// </remarks>
+    private static unsafe IGatherable? HandleItemSearch()
+    {
+        var agentContext = AgentContext.Instance();
+        if (agentContext == null)
+            return null;
+
+        return HandleItem((uint)agentContext->UpdateCheckerParam);
     }
 
     private static IGatherable? HandleItem(uint itemId)
@@ -139,41 +157,70 @@ public class ContextMenu : IDisposable
         return GatherBuddy.GameData.Fishes.GetValueOrDefault(itemId);
     }
 
-    private unsafe IGatherable? CheckGameObjectItem(IntPtr agent, int offset, Func<nint, bool> validate)
-        => agent != IntPtr.Zero && validate(agent) ? HandleItem(*(uint*)(agent + offset)) : null;
+    // 位址照舊由 addon 名（FindAgentInterface）或 AgentById 取、判 0 就不掛選單：CS 的 Instance() 解不到會擲例外，不是回 null。
+    // 欄位位移改讀 CS 定義，改版時跟著 CS 換；CS 沒有的欄位才留在 Offsets。
+    private static unsafe T* AgentFor<T>(string addonName) where T : unmanaged
+        => (T*)(nint)Dalamud.GameGui.FindAgentInterface(addonName);
 
-    private unsafe IGatherable? CheckGameObjectItem(IntPtr agent, int offset)
-        => agent != IntPtr.Zero ? HandleItem(*(uint*)(agent + offset)) : null;
+    private static unsafe IGatherable? HandleContentsTimer()
+    {
+        var agent = AgentFor<AgentContentsTimer>("ContentsInfo");
+        return agent != null ? HandleItem(agent->ContextMenuItemId) : null;
+    }
 
-    private IGatherable? CheckGameObjectItem(string name, int offset, Func<nint, bool> validate)
-        => CheckGameObjectItem(Dalamud.GameGui.FindAgentInterface(name), offset, validate);
+    private static unsafe IGatherable? HandleRecipeNote()
+    {
+        var agent = AgentFor<AgentRecipeNote>("RecipeNote");
+        return agent != null ? HandleItem(agent->ContextMenuResultItemId) : null;
+    }
 
-    private IGatherable? CheckGameObjectItem(string name, int offset)
-        => CheckGameObjectItem(Dalamud.GameGui.FindAgentInterface(name), offset);
+    private static unsafe IGatherable? HandleRecipeItemContext()
+    {
+        var agent = (AgentRecipeItemContext*)AgentById(AgentId.RecipeItemContext);
+        return agent != null ? HandleItem(agent->ResultItemId) : null;
+    }
+
+    private static unsafe IGatherable? HandleChatLog()
+    {
+        var agent = AgentFor<AgentChatLog>("ChatLog");
+        if (agent == null)
+            return null;
+
+        var kind = *(uint*)((byte*)&agent->ContextItemId + Offsets.ChatLogContextKindFromItemId);
+        return kind == 3 ? HandleItem(agent->ContextItemId) : null;
+    }
 
     private unsafe IGatherable? HandleSatisfactionSupply()
     {
-        var agent = Dalamud.GameGui.FindAgentInterface("SatisfactionSupply");
-        if (agent == IntPtr.Zero)
+        var agent = AgentFor<AgentSatisfactionSupply>("SatisfactionSupply");
+        if (agent == null)
             return null;
 
-        var itemIdx = *(byte*)(agent + Offsets.SatisfactionSupplyItemIdx);
+        var itemIdx = agent->NpcInfo.SelectedItemIndex;
         return itemIdx switch
         {
-            1 => HandleItem(*(uint*)(agent + Offsets.SatisfactionSupplyItem1Id)),
-            2 => HandleItem(*(uint*)(agent + Offsets.SatisfactionSupplyItem2Id)),
+            1 => HandleItem(agent->Items[1].Id),
+            2 => HandleItem(agent->Items[2].Id),
             _ => null,
         };
     }
 
-    private static unsafe bool ValidateChatLogContext(nint agent)
-        => *(uint*)(agent + Offsets.ChatLogContextItemId + 8) == 3;
-
     private static unsafe IntPtr AgentById(AgentId id)
     {
-        var uiModule = (UIModule*)Dalamud.GameGui.GetUIModule();
-        var agents   = uiModule->GetAgentModule();
-        var agent    = agents->GetAgentByInternalId(id);
+        // 🔴 三跳都要各自判空。`Dalamud.GameGui.GetUIModule()`（UIModulePtr）包的是 `(nint)UIModule.Instance()`，
+        // **`.Address` 合法為 0**（UIModule.Instance() 內部是 `Framework.Instance() == null ? null : ...`）；
+        // 把 0 轉型成 UIModule* 再 `->GetAgentModule()` 就是攔不到的 AccessViolationException。
+        // 呼叫端一律走 `CheckGameObjectItem(IntPtr, int)`，它已經檢查 `agent != IntPtr.Zero`，
+        // 因此回 IntPtr.Zero 就是正確的 fail-closed 值（選單項目不出現）。
+        var uiModuleAddress = Dalamud.GameGui.GetUIModule().Address;
+        if (uiModuleAddress == nint.Zero)
+            return IntPtr.Zero;
+
+        var agents = ((UIModule*)uiModuleAddress)->GetAgentModule();
+        if (agents == null)
+            return IntPtr.Zero;
+
+        var agent = agents->GetAgentByInternalId(id);
         return (IntPtr)agent;
     }
 }

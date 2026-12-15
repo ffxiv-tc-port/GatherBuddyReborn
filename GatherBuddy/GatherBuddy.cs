@@ -4,7 +4,6 @@ using System.IO;
 using System.Linq;
 using System.Net.Http;
 using System.Reflection;
-using AutoRetainerAPI;
 using Dalamud;
 using Dalamud.Game.ClientState.Objects.Enums;
 using Dalamud.Game;
@@ -31,6 +30,7 @@ using OtterGui.Log;
 using ECommons;
 using ECommons.DalamudServices;
 using GatherBuddy.AutoGather;
+using GatherBuddy.AutoGather.Helpers;
 using Module = ECommons.Module;
 
 namespace GatherBuddy;
@@ -69,7 +69,6 @@ public partial class GatherBuddy : IDalamudPlugin
     public static SeTugType             TugType         { get; private set; } = null!;
     public static WaymarkManager        WaymarkManager  { get; private set; } = null!;
     public static AutoGather.AutoGather AutoGather      { get; private set; } = null!;
-    public static AutoRetainerApi       AutoRetainerApi { get; private set; } = null!;
 
 
     internal readonly GatherGroup.GatherGroupManager GatherGroupManager;
@@ -92,6 +91,10 @@ public partial class GatherBuddy : IDalamudPlugin
         {
             Dalamud.Initialize(pluginInterface);
             ECommonsMain.Init(pluginInterface, this, Module.DalamudReflector);
+            // 讓「呼叫了對方沒有的 IPC 方法」不再完全靜默。
+            // 訂閱越早越好：事件只在 IPC **呼叫**當下才被查閱，在這裡訂閱就涵蓋往後所有呼叫。
+            EzIpcFailureLog.Enable();
+            ECommons.LanguageHelpers.Localization.Init("ChineseTraditional");
             Icons.Init(Dalamud.GameData, Dalamud.Textures);
             Log     = new Logger();
             Version = Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "";
@@ -100,8 +103,6 @@ public partial class GatherBuddy : IDalamudPlugin
             Language = Dalamud.ClientState.ClientLanguage;
             GameData = new GameData(Dalamud.GameData, Log, WorldData.WorldLocationsByNodeId, "fish_overrides.json");
             Time     = new SeTime();
-
-            AutoRetainerApi = new AutoRetainerApi();
 
             WaymarkManager = new WaymarkManager();
 
@@ -121,8 +122,6 @@ public partial class GatherBuddy : IDalamudPlugin
             GatherWindowManager    = GatherWindowManager.Load(AlarmManager);
             AlarmManager.ForceEnable();
 
-            InitializeCommands();
-
             FishRecorder = new FishRecorder(Dalamud.Interop);
             FishRecorder.Enable();
             AutoGather   = new AutoGather.AutoGather(this);
@@ -135,11 +134,13 @@ public partial class GatherBuddy : IDalamudPlugin
             Dalamud.PluginInterface.UiBuilder.Draw         += WindowSystem.Draw;
             Dalamud.PluginInterface.UiBuilder.OpenConfigUi += Interface.Toggle;
             Dalamud.PluginInterface.UiBuilder.OpenMainUi   += Interface.Toggle;
-            Dalamud.Framework.Update                       += Update;
-
 
             Ipc = new GatherBuddyIpc(this);
             CheckForOGGB();
+
+            // 建構子不在框架執行緒：指令與 Framework.Update 最後才接，之前任何一幀都讀不到還沒建好的 AutoGather／Ipc。
+            InitializeCommands();
+            Dalamud.Framework.Update += Update;
             //Wotsit = new WotsitIpc();
         }
         catch
@@ -167,8 +168,13 @@ public partial class GatherBuddy : IDalamudPlugin
     private int      LastObjectsLength;
     private DateTime LastObjectsScan = DateTime.Now;
 
+    private readonly RepeatedErrorThrottle _autoGatherErrors = new();
+
     private void Update(IFramework framework)
     {
+        // 🔴 放這裡不放 DoAutoGather 裡面：那支有一連串 early return，會讓快照在很多狀態下停更。
+        GatherBuddyIpc.PublishStateSnapshot();
+
         var prev = LastObjectsLength;
         LastObjectsLength = Svc.Objects.Length;
         //Scan objects every 5 secons or when the number of objects change
@@ -177,8 +183,10 @@ public partial class GatherBuddy : IDalamudPlugin
             LastObjectsScan = DateTime.Now;
             var objs = Svc.Objects.Where(o => o.ObjectKind == ObjectKind.GatheringPoint);
             foreach (var obj in objs)
-                WorldData.AddLocation(obj.DataId, obj.Position);
+                WorldData.AddLocation(obj.BaseId, obj.Position);
         }
+
+        AutoGather.ResumeOffer.Tick();
 
         try
         {
@@ -186,7 +194,12 @@ public partial class GatherBuddy : IDalamudPlugin
         }
         catch (Exception e)
         {
-            Log.Error($"Error while running auto gather: {e}");
+            var verdict = _autoGatherErrors.Observe(RepeatedErrorThrottle.SignatureOf(e), Environment.TickCount64);
+            if (verdict.Full)
+                Log.Error($"Error while running auto gather: {e}");
+            else if (verdict.RepeatCount > 0)
+                Log.Error($"Error while running auto gather: 同一錯誤（{e.GetType().Name}: {e.Message}）又發生 {verdict.RepeatCount} 次，完整內容見第一次那行。");
+            AutoGather.ShowUnhandledErrorStatus();
         }
     }
 
@@ -208,6 +221,10 @@ public partial class GatherBuddy : IDalamudPlugin
         DisposeCommands();
         Time?.Dispose();
         HttpClient?.Dispose();
+        // 存檔在背景寫；卸載前等它寫完，否則最後一次改動可能沒落地新版本就已經讀檔。
+        if (!ConfigFileSafety.Flush(TimeSpan.FromSeconds(5)))
+            Log.Warning("Saving data files did not finish within 5 seconds while unloading; the last change may not have been written.");
+        EzIpcFailureLog.Disable();
         ECommonsMain.Dispose();
     }
 

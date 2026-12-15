@@ -212,7 +212,7 @@ public partial class AlarmManager : IDisposable
         if (Functions.BetweenAreas())
             return;
 
-        if (GatherBuddy.Config.AlarmsOnlyWhenLoggedIn && Dalamud.ClientState.LocalPlayer == null)
+        if (GatherBuddy.Config.AlarmsOnlyWhenLoggedIn && Dalamud.Objects.LocalPlayer == null)
             return;
 
         if (!GatherBuddy.Config.AlarmsInDuty && Functions.BoundByDuty())
@@ -258,14 +258,17 @@ public partial class AlarmManager : IDisposable
 
         try
         {
-            var text = JsonConvert.SerializeObject(Alarms.Select(a => new AlarmGroup.Config(a)), Formatting.Indented);
-            File.WriteAllText(file.FullName, text);
+            var text = Serialize();
+            Functions.WriteSaveFile(file, text, $"Could not write gather groups to file {file.FullName}");
         }
         catch (Exception e)
         {
             GatherBuddy.Log.Error($"Could not write gather groups to file {file.FullName}:\n{e}");
         }
     }
+
+    private string Serialize()
+        => JsonConvert.SerializeObject(Alarms.Select(a => new AlarmGroup.Config(a)), Formatting.Indented);
 
     public static AlarmManager Load()
     {
@@ -307,6 +310,8 @@ public partial class AlarmManager : IDisposable
 
             if (changes)
             {
+                Functions.BackupBeforeRewriteSaveFile(file, text, manager.Serialize, "載入時有鬧鐘被略過",
+                    "這次不寫回；之後改任何鬧鐘都會用目前的資料整份覆寫原檔。");
                 Dalamud.Notifications.AddNotification(new Notification()
                 {
                     Title = "GatherBuddy Error",
@@ -320,6 +325,7 @@ public partial class AlarmManager : IDisposable
         catch (Exception e)
         {
             GatherBuddy.Log.Error($"Error loading gather groups:\n{e}");
+            Functions.BackupUnreadableSaveFile(file, e, "這次已用讀進來的部分（可能是空的）立即覆寫原檔。");
             manager.Save();
         }
 

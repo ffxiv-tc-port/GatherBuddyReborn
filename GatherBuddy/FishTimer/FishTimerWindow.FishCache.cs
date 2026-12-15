@@ -1,10 +1,12 @@
-﻿using Dalamud.Interface.Textures;
+﻿using ECommons.ImGuiMethods;
+using Dalamud.Interface.Textures;
 using Dalamud.Interface.Utility;
 using GatherBuddy.Classes;
 using GatherBuddy.Config;
 using GatherBuddy.Enums;
 using GatherBuddy.Time;
 using Dalamud.Bindings.ImGui;
+using ECommons.LanguageHelpers;
 using System;
 using System.Linq;
 using System.Numerics;
@@ -29,6 +31,27 @@ public partial class FishTimerWindow
 
     public static readonly ISharedImmediateTexture QuadHookIcon =
         Dalamud.Textures.GetFromManifestResource(Assembly.GetExecutingAssembly(), "QuadHookIcon.bmp");
+
+    public static readonly ISharedImmediateTexture OctopusIcon =
+        Icons.DefaultStorage.TextureProvider.GetFromGameIcon(new GameIconLookup(065913));
+    public static readonly ISharedImmediateTexture SharkIcon =
+        Icons.DefaultStorage.TextureProvider.GetFromGameIcon(new GameIconLookup(065914));
+    public static readonly ISharedImmediateTexture JellyfishIcon =
+        Icons.DefaultStorage.TextureProvider.GetFromGameIcon(new GameIconLookup(065915));
+    public static readonly ISharedImmediateTexture SeadragonIcon =
+        Icons.DefaultStorage.TextureProvider.GetFromGameIcon(new GameIconLookup(065916));
+    public static readonly ISharedImmediateTexture FuguIcon =
+        Icons.DefaultStorage.TextureProvider.GetFromGameIcon(new GameIconLookup(065917));
+    public static readonly ISharedImmediateTexture CrabIcon =
+        Icons.DefaultStorage.TextureProvider.GetFromGameIcon(new GameIconLookup(065918));
+    public static readonly ISharedImmediateTexture MantaIcon =
+        Icons.DefaultStorage.TextureProvider.GetFromGameIcon(new GameIconLookup(065919));
+    public static readonly ISharedImmediateTexture ShellfishIcon =
+        Icons.DefaultStorage.TextureProvider.GetFromGameIcon(new GameIconLookup(065930));
+    public static readonly ISharedImmediateTexture SquidIcon =
+        Icons.DefaultStorage.TextureProvider.GetFromGameIcon(new GameIconLookup(065931));
+    public static readonly ISharedImmediateTexture ShrimpIcon =
+        Icons.DefaultStorage.TextureProvider.GetFromGameIcon(new GameIconLookup(065932));
 
     private readonly struct FishCache
     {
@@ -166,7 +189,7 @@ public partial class FishTimerWindow
             {
                 var begin = new Vector2(pos.X + areaStart, pos.Y);
                 var end   = new Vector2(pos.X + areaEnd,   pos.Y + height);
-                ptr.AddRectFilled(begin, end, 0x40000000, 0);
+                ptr.AddRectFilled(begin, end, 0x40000000, 0f);
             }
 
             // Draw marker lines only if they are useful.
@@ -193,7 +216,7 @@ public partial class FishTimerWindow
             pos.Y += i * ImGui.GetFrameHeightWithSpacing();
             var size = window._windowSize with { Y = ImGui.GetFrameHeight() };
             // Background
-            ImGui.GetWindowDrawList().AddRectFilled(pos, pos + size, _color.Value(), 0);
+            ImGui.GetWindowDrawList().AddRectFilled(pos, pos + size, _color.Value(), 0f);
 
             // Markers and highlights.
             pos.X  += window._iconSize.X;
@@ -201,9 +224,22 @@ public partial class FishTimerWindow
             DrawMarkers(ptr, pos, size.Y, size.X);
         }
 
+        private static int TripleHookCount(int x)
+        {
+            return x switch
+            {
+                1 => 1,
+                2 => 3,
+                3 => 5,
+                4 => 7,
+                5 => 8,
+                _ => 1
+            };
+        }
+
         public void Draw(FishTimerWindow window)
         {
-            var padding = 5 * ImGuiHelpers.GlobalScale;
+            var padding = 5f.Scale();
 
             var timeString = NextUptime == TimeInterval.Always
                 ? null
@@ -216,7 +252,7 @@ public partial class FishTimerWindow
 
             // Icon
             if (_icon.TryGetWrap(out var wrap, out _))
-                ImGui.Image(wrap.ImGuiHandle, window._iconSize);
+                ImGui.Image(wrap.Handle, window._iconSize);
             else
                 ImGui.Dummy(window._iconSize);
 
@@ -229,9 +265,12 @@ public partial class FishTimerWindow
             var       clipRectMax = clipRectMin + ImGui.GetContentRegionAvail();
             var       collectible = _fish.Collectible && GatherBuddy.Config.ShowCollectableHints;
             var       multiHook   = _fish.MultiHookLower > 1 && GatherBuddy.Config.ShowMultiHookHints;
+            var       oceanType   = _fish.OceanSpecies != 0 && GatherBuddy.Config.ShowOceanTypeHints;
             if (collectible)
                 clipRectMax.X -= window._iconSize.X;
             if (multiHook)
+                clipRectMax.X -= window._iconSize.X;
+            if (oceanType)
                 clipRectMax.X -= window._iconSize.X;
             if (textWidth > 0)
                 clipRectMax.X -= textWidth + window._originalSpacing.X + padding;
@@ -247,9 +286,9 @@ public partial class FishTimerWindow
             {
                 window._style.Push(ImGuiStyleVar.ItemSpacing, window._originalSpacing);
                 _fish.SetTooltip(window._spot?.Territory ?? Territory.Invalid,
-                    ImGuiHelpers.ScaledVector2(40, 40),
-                    ImGuiHelpers.ScaledVector2(20, 20),
-                    ImGuiHelpers.ScaledVector2(30, 30), true);
+                    new Vector2(40, 40).Scale(),
+                    new Vector2(20, 20).Scale(),
+                    new Vector2(30, 30).Scale(), true);
                 window._style.Pop();
             }
 
@@ -267,7 +306,7 @@ public partial class FishTimerWindow
 
                 if (hookIcon?.TryGetWrap(out var wrap2, out _) ?? false)
                 {
-                    ImGui.Image(wrap2.ImGuiHandle, window._iconSize);
+                    ImGui.Image(wrap2.Handle, window._iconSize);
                     if (ImGui.IsItemHovered())
                     {
                         using var tooltip = ImRaii.Tooltip();
@@ -276,15 +315,53 @@ public partial class FishTimerWindow
                         if (_fish.MutliHookUpper == _fish.MultiHookLower)
                         {
                             ImUtf8.Text($"Double Hook for {_fish.MultiHookLower} fish{(_fish.Points > 0 ? $" worth {_fish.Points * _fish.MultiHookLower} points" : "")}");
-                            ImUtf8.Text($"Triple Hook for {2 * _fish.MultiHookLower - 1} fish{(_fish.Points > 0 ? $" worth {_fish.Points * (2 * _fish.MultiHookLower - 1)} points" : "")}");
+                            ImUtf8.Text($"Triple Hook for {TripleHookCount(_fish.MultiHookLower)} fish{(_fish.Points > 0 ? $" worth {_fish.Points * TripleHookCount(_fish.MultiHookLower)} points" : "")}");
                         }
                         else
                         {
                             ImUtf8.Text($"Double Hook for {_fish.MultiHookLower}-{_fish.MutliHookUpper} fish" +
                                 $"{(_fish.Points > 0 ? $" worth between {_fish.Points * _fish.MultiHookLower} and {_fish.Points * _fish.MutliHookUpper} points" : "")}");
-                            ImUtf8.Text($"Triple Hook for {2 * _fish.MultiHookLower - 1}-{2 * _fish.MutliHookUpper - 1} fish" +
-                                $"{(_fish.Points > 0 ? $" worth between {_fish.Points * (2 * _fish.MultiHookLower - 1)} and {_fish.Points * (2 * _fish.MutliHookUpper - 1)} points" : "")}");
+                            ImUtf8.Text($"Triple Hook for {TripleHookCount(_fish.MultiHookLower)}-{TripleHookCount(_fish.MutliHookUpper)} fish" +
+                                $"{(_fish.Points > 0 ? $" worth between {_fish.Points * TripleHookCount(_fish.MultiHookLower)} and {_fish.Points * TripleHookCount(_fish.MutliHookUpper)} points" : "")}");
                         }
+
+                        window._style.Pop();
+                    }
+                }
+                else
+                {
+                    ImGui.Dummy(window._iconSize);
+                }
+            }
+
+            if (oceanType)
+            {
+                ImGui.SameLine(window._windowSize.X - window._iconSize.X - (multiHook ? window._iconSize.X : 0));
+
+                var typeIcon = _fish.OceanSpecies switch
+                {
+                    OceanSpecies.Octopus   => OctopusIcon,
+                    OceanSpecies.Shark     => SharkIcon,
+                    OceanSpecies.Jellyfish => JellyfishIcon,
+                    OceanSpecies.Seadragon => SeadragonIcon,
+                    OceanSpecies.Fugu      => FuguIcon,
+                    OceanSpecies.Crab      => CrabIcon,
+                    OceanSpecies.Manta     => MantaIcon,
+                    OceanSpecies.Shellfish => ShellfishIcon,
+                    OceanSpecies.Squid     => SquidIcon,
+                    OceanSpecies.Shrimp    => ShrimpIcon,
+                    _                      => null,
+                };
+
+                if (typeIcon?.TryGetWrap(out var wrap2, out _) ?? false)
+                {
+                    ImGui.Image(wrap2.Handle, window._iconSize);
+                    if (ImGui.IsItemHovered())
+                    {
+                        using var tooltip = ImRaii.Tooltip();
+                        window._style.Push(ImGuiStyleVar.ItemSpacing, window._originalSpacing);
+
+                        ImUtf8.Text("This fish is a ??".Loc(_fish.OceanSpecies.ToString().ToLower().Loc()));
 
                         window._style.Pop();
                     }
@@ -298,13 +375,13 @@ public partial class FishTimerWindow
             // Collectable Icon
             if (collectible)
             {
-                var tint = Dalamud.ClientState.LocalPlayer?.StatusList.Any(s => s.StatusId is 805) is true
+                var tint = Dalamud.Objects.LocalPlayer?.StatusList.Any(s => s.StatusId is 805) is true
                     ? Vector4.One
                     : new Vector4(0.75f, 0.75f, 0.75f, 0.5f);
 
-                ImGui.SameLine(window._windowSize.X - window._iconSize.X - (multiHook ? window._iconSize.X : 0));
+                ImGui.SameLine(window._windowSize.X - window._iconSize.X - (multiHook ? window._iconSize.X : 0) - (oceanType ? window._iconSize.X : 0));
                 if (CollectableIcon.TryGetWrap(out var wrap3, out _))
-                    ImGui.Image(wrap3.ImGuiHandle, window._iconSize, Vector2.Zero, Vector2.One, tint);
+                    ImGui.Image(wrap3.Handle, window._iconSize, Vector2.Zero, Vector2.One, tint);
                 else
                     ImGui.Dummy(window._iconSize);
             }
@@ -313,7 +390,8 @@ public partial class FishTimerWindow
             if (timeString is null)
                 return;
 
-            var offset = ImGui.CalcTextSize(timeString).X + (collectible ? window._iconSize.X : 0) + (multiHook ? window._iconSize.X : 0);
+            var offset = ImGui.CalcTextSize(timeString).X + (collectible ? window._iconSize.X : 0) + (multiHook ? window._iconSize.X : 0)
+              + (oceanType ? window._iconSize.X : 0);
             ImGui.SameLine(window._windowSize.X - offset - padding);
             ImUtf8.TextFrameAligned(timeString);
         }

@@ -21,7 +21,7 @@ public static partial class Fish
             return fish;
         }
 
-        data.Log.Error($"Could not find fish {id}.");
+        data.Log.Debug($"Could not find fish {id}.");
         return null;
     }
 
@@ -340,6 +340,15 @@ public static partial class Fish
         return fish;
     }
 
+    private static Classes.Fish? OceanType(this Classes.Fish? fish, OceanSpecies value)
+    {
+        if (fish == null)
+            return null;
+
+        fish.OceanSpecies = value;
+        return fish;
+    }
+
     private static void ApplyMooches(this GameData data)
     {
         foreach (var fish in data.Fishes.Values.Where(f => !f.IsSpearFish))
@@ -398,6 +407,7 @@ public static partial class Fish
         data.ApplyDawntrail();
         data.ApplyCrossroads();
         data.ApplySeekersOfEternity();
+        data.ApplyThePromiseOfTomorrow();
         data.ApplyMooches();
         data.ApplyOverrides();
         //DumpUnknown(Patch.SeekersOfEternity, data.Fishes.Values);

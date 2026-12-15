@@ -1,8 +1,10 @@
-﻿using System;
+﻿using ECommons.ImGuiMethods;
+using System;
 using System.IO;
 using System.Linq;
 using System.Numerics;
 using Dalamud.Interface.Utility;
+using ECommons.LanguageHelpers;
 using GatherBuddy.Config;
 using GatherBuddy.Interfaces;
 using GatherBuddy.Time;
@@ -107,6 +109,9 @@ public partial class Interface
 
     private static void DrawFormatInput(string label, string tooltip, string oldValue, string defaultValue, Action<string> setValue)
     {
+        if (!SettingsSearch.Row(label, tooltip))
+            return;
+
         var       tmp = oldValue;
         using var id  = ImRaii.PushId(label);
 
@@ -119,7 +124,7 @@ public partial class Interface
 
         ImGuiUtil.HoverTooltip(tooltip);
 
-        if (ImGuiUtil.DrawDisabledButton("Default", Vector2.Zero, defaultValue, defaultValue == oldValue))
+        if (ImGuiUtil.DrawDisabledButton("Default".Loc(), Vector2.Zero, defaultValue, defaultValue == oldValue))
         {
             setValue(defaultValue);
             GatherBuddy.Config.Save();
@@ -138,10 +143,10 @@ public partial class Interface
         ImGui.SameLine();
         using var style = ImRaii.PushStyle(ImGuiStyleVar.ItemSpacing, Vector2.Zero);
         ImGui.NewLine();
-        ImUtf8.Text($"{table.CurrentItems} / {table.TotalItems} {name} Visible");
+        ImUtf8.Text("?? / ?? ?? Visible".Loc(table.CurrentItems, table.TotalItems, name));
         if (table.TotalColumns != table.VisibleColumns)
         {
-            ImGui.SameLine(0, 50 * ImGuiHelpers.GlobalScale);
+            ImGui.SameLine(0, 50f.Scale());
             ImUtf8.Text($"{table.TotalColumns - table.VisibleColumns} Columns Hidden");
         }
 
@@ -149,7 +154,7 @@ public partial class Interface
         {
             if (File.Exists(GatherBuddy.GameData.OverrideFile))
             {
-                ImGui.SameLine(0, 50 * ImGuiHelpers.GlobalScale);
+                ImGui.SameLine(0, 50f.Scale());
                 if (ImUtf8.SmallButton("Reimport Fish Overrides") && GatherBuddy.GameData.ReimportOverrides())
                 {
                     GatherBuddy.UptimeManager.ResetModifiedUptimes();
@@ -175,7 +180,7 @@ public partial class Interface
 
             if (GatherBuddy.GameData.OverriddenFish > 0)
             {
-                ImGui.SameLine(0, 50 * ImGuiHelpers.GlobalScale);
+                ImGui.SameLine(0, 50f.Scale());
                 ImUtf8.Text($"{GatherBuddy.GameData.OverriddenFish} Fish Overridden");
             }
         }
@@ -188,9 +193,9 @@ public partial class Interface
         if (GatherBuddy.Config.HideClippy)
             return;
 
-        var textSize   = ImGui.CalcTextSize(text).X;
-        var buttonSize = new Vector2(Math.Max(200, textSize) * ImGuiHelpers.GlobalScale, ImGui.GetFrameHeight());
-        var padding    = ImGuiHelpers.ScaledVector2(9, 9);
+        var textSize   = ImGui.CalcTextSize(text.Loc()).X;
+        var buttonSize = new Vector2(Math.Max(200f.Scale(), textSize), ImGui.GetFrameHeight());
+        var padding    = new Vector2(9, 9).Scale();
 
         ImGui.SetCursorPos(ImGui.GetWindowSize() - buttonSize - padding);
         using var child = ImRaii.Child("##clippyChild", buttonSize, false, ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoDecoration);
@@ -199,7 +204,7 @@ public partial class Interface
 
         using var color = ImRaii.PushColor(ImGuiCol.Button, 0xFFA06020);
 
-        if (ImGui.Button(text, buttonSize))
+        if (ImGui.Button(text.Loc(), buttonSize))
             ImGui.OpenPopup(popupName);
         if (ImGui.IsItemClicked(ImGuiMouseButton.Right) && ImGui.GetIO().KeyCtrl && ImGui.GetIO().KeyShift)
         {
@@ -207,11 +212,11 @@ public partial class Interface
             GatherBuddy.Config.Save();
         }
 
-        ImGuiUtil.HoverTooltip("Click for some help navigating this table.\n"
-          + "Control + Shift + Right-Click to permanently hide this button.");
+        ImGuiUtil.HoverTooltip(("Click for some help navigating this table.\n"
+          + "Control + Shift + Right-Click to permanently hide this button.").Loc());
 
         color.Pop();
-        var windowSize = new Vector2(1024 * ImGuiHelpers.GlobalScale,
+        var windowSize = new Vector2(1024f.Scale(),
             ImGui.GetTextLineHeightWithSpacing() * 13 + 2 * ImGui.GetFrameHeightWithSpacing());
         ImGui.SetNextWindowSize(windowSize);
         ImGui.SetNextWindowPos((ImGui.GetIO().DisplaySize - windowSize) / 2);
@@ -221,27 +226,32 @@ public partial class Interface
             return;
 
         ImGui.BulletText(
-            "You can use text filters like \"Item Name...\" to only show entries that contain the given string. They are case-insensitive and are not stored for your next session.");
+            "You can use text filters like \"Item Name...\" to only show entries that contain the given string. They are case-insensitive and are not stored for your next session."
+                .Loc());
         ImGui.BulletText(
-            "Text filters also support regular expressions, e.g. \"(blue|green)\" matches all entries that contain either blue or green.");
-        ImGui.BulletText("Button filters like \"Next Uptime\", \"Node Type\" or \"Fish Type\" allow you to filter specific types on click.");
-        ImGui.BulletText("Those filters are stored across sessions. For columns with active filters, the filter buttons are tinted red.");
+            "Text filters also support regular expressions, e.g. \"(blue|green)\" matches all entries that contain either blue or green.".Loc());
+        ImGui.BulletText("Button filters like \"Next Uptime\", \"Node Type\" or \"Fish Type\" allow you to filter specific types on click.".Loc());
+        ImGui.BulletText("Those filters are stored across sessions. For columns with active filters, the filter buttons are tinted red.".Loc());
         ImGui.NewLine();
         ImGui.BulletText(
-            "You can click in the blank space of a header to sort the table in this column, ascending or descending. This is signified with a little triangle pointing up or down.");
+            "You can click in the blank space of a header to sort the table in this column, ascending or descending. This is signified with a little triangle pointing up or down."
+                .Loc());
         ImGui.BulletText(
-            "You can right-click in the blank space of a header to open the table context menu, in which you can hide columns you are not interested in.");
+            "You can right-click in the blank space of a header to open the table context menu, in which you can hide columns you are not interested in.".Loc());
         ImGui.BulletText(
-            "You can resize text columns by dragging the small separation markers of the column. It highlights the line in blue. Size is stored across sessions.");
+            "You can resize text columns by dragging the small separation markers of the column. It highlights the line in blue. Size is stored across sessions."
+                .Loc());
         ImGui.BulletText(
-            "You can reorder most columns by left-clicking in the blank space, holding the mouse button and dragging them. Ordering is stored across sessions.");
+            "You can reorder most columns by left-clicking in the blank space, holding the mouse button and dragging them. Ordering is stored across sessions."
+                .Loc());
         ImGui.NewLine();
         ImGui.BulletText(
-            "You can right-click item names and a few other columns (like bait and fishing spot) to open further context menus with object-specific options.");
-        ImGui.BulletText("You can also re-order the tabs themselves, though that is not stored across sessions.");
+            "You can right-click item names and a few other columns (like bait and fishing spot) to open further context menus with object-specific options."
+                .Loc());
+        ImGui.BulletText("You can also re-order the tabs themselves, though that is not stored across sessions.".Loc());
 
         ImGui.SetCursorPosY(windowSize.Y - ImGui.GetFrameHeight() - ImGui.GetStyle().WindowPadding.Y);
-        if (ImGui.Button("Understood", -Vector2.UnitX))
+        if (ImGui.Button("Understood".Loc(), -Vector2.UnitX))
             ImGui.CloseCurrentPopup();
     }
 }

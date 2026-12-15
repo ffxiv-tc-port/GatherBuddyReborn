@@ -30,6 +30,24 @@ namespace GatherBuddy.AutoGather.Lists
         private          bool                                    _activeItemsChanged;
         private          bool                                    _gatheredSomething;
 
+        // 自動採集每幀都走：挑選結果與「上次記過的」都放在重用的集合裡，比對不配置。
+        // Verbose 診斷照舊「集合變了才記一行」；字串只在根層開到 Verbose 時才組，log 內容與原本逐字相同。
+        private readonly List<uint>         _nearbyNodeIds   = [];
+        private readonly List<GatherTarget> _nearbyItems     = [];
+        private readonly List<uint>         _lastNearbyNodes = [];
+        private readonly List<IGatherable>  _lastNearbyItems = [];
+        private          bool               _nearbyItemsLogged;
+        // null＝最後一次變化時 Verbose 沒開，要比對時再從 _lastNearbyItems 組回來。
+        private          string?            _lastNearbyItemsText = string.Empty;
+
+        private readonly List<Fish> _skippedFish = [];
+
+        /// <summary>
+        /// 上次更新清單時還要採、但自動採集做不到而不進目標清單的魚（刺魚，或沒有任何釣場）。每次更新整份重算，只在當下讀。
+        /// </summary>
+        internal IReadOnlyList<Fish> SkippedFish
+            => _skippedFish;
+
         internal ReadOnlyDictionary<GatheringNode, TimeInterval> DebugVisitedTimedLocations
             => _visitedTimedNodes.AsReadOnly();
 
@@ -47,7 +65,19 @@ namespace GatherBuddy.AutoGather.Lists
         /// True if there are items that need to be gathered; otherwise, false.
         /// </value>
         public bool HasItemsToGather
-            => _listsManager.ActiveItems.Where(NeedsGathering).Any();
+        {
+            get
+            {
+                var items = _listsManager.ActiveItems;
+                for (var i = 0; i < items.Count; i++)
+                {
+                    if (NeedsGathering(items[i]))
+                        return true;
+                }
+
+                return false;
+            }
+        }
 
         public bool IsInitialized
             => _lastUpdateTime != TimeStamp.MinValue;
@@ -78,15 +108,148 @@ namespace GatherBuddy.AutoGather.Lists
             if (IsUpdateNeeded())
                 DoUpdate();
 
-            Svc.Log.Verbose($"Nearby nodes: {string.Join(", ", nearbyNodes.Select(x => x.ToString("X8")))}.");
-            IEnumerable<GatherTarget> nearbyItems = [];
-            nearbyItems = this.Any(n => !n.Node?.Times.AlwaysUp() ?? false)
-                ? [this.First(n => n.Time.InRange(AutoGather.AdjustedServerTime))]
-                : this.Where(i => i.Node?.WorldPositions.Keys.Any(nearbyNodes.Contains) ?? false);
-
-            Svc.Log.Verbose($"Nearby items: ({nearbyItems.Count()}): {string.Join(", ", nearbyItems.Select(x => x.Item.Name))}.");
-            return nearbyItems.Any() ? nearbyItems : _gatherableItems.Where(NeedsGathering);
+            _nearbyNodeIds.Clear();
+            _nearbyNodeIds.AddRange(nearbyNodes);
+            return SelectNearby(_nearbyNodeIds) ? new List<GatherTarget>(_nearbyItems) : _gatherableItems.Where(NeedsGathering);
         }
+
+        /// <summary>
+        /// 與 <see cref="GetNextOrDefault"/> 同一套挑選，結果寫進 <paramref name="destination"/>（先清空）。
+        /// 給每幀路徑用：不配置；附近有目標時是那份清單，否則是「還要採」的項目，順序都不變。
+        /// </summary>
+        internal void CopyNextOrDefault(IReadOnlyList<uint> nearbyNodes, List<GatherTarget> destination)
+            => CopyNext(nearbyNodes, destination, false);
+
+        /// <summary>
+        /// 等同列舉一次 <c>GetNextOrDefault(nearbyNodes).Where(g => g.Fish != null)</c>，結果寫進 <paramref name="destination"/>（先清空）。
+        /// 原本的惰性序列每列舉一次就重算「還要採」；同一幀內清單與背包數量不變，算一次結果相同。
+        /// </summary>
+        internal void CopyNextFish(IReadOnlyList<uint> nearbyNodes, List<GatherTarget> destination)
+            => CopyNext(nearbyNodes, destination, true);
+
+        // 「還要採」先判、再判是不是魚：與原本 Where 鏈的求值順序相同（背包數量查詢次數不變）。
+        private void CopyNext(IReadOnlyList<uint> nearbyNodes, List<GatherTarget> destination, bool fishOnly)
+        {
+            if (IsUpdateNeeded())
+                DoUpdate();
+
+            destination.Clear();
+            if (SelectNearby(nearbyNodes))
+            {
+                foreach (var target in _nearbyItems)
+                {
+                    if (!fishOnly || target.Fish != null)
+                        destination.Add(target);
+                }
+
+                return;
+            }
+
+            foreach (var target in _gatherableItems)
+            {
+                if (NeedsGathering(target) && (!fishOnly || target.Fish != null))
+                    destination.Add(target);
+            }
+        }
+
+        /// <summary>目前的目標清單（列舉本物件得到的同一份、同順序），給每幀路徑用索引讀、不配置列舉器。</summary>
+        internal IReadOnlyList<GatherTarget> Targets
+            => _gatherableItems;
+
+        // 把附近的目標寫進 _nearbyItems，回傳有沒有。
+        private bool SelectNearby(IReadOnlyList<uint> nearbyNodes)
+        {
+            // Only log when the nearby set actually changes - this is polled every tick,
+            // and logging unconditionally at Verbose spammed identical lines dozens of
+            // times per second while idle.
+            LogNearbyNodesIfChanged(nearbyNodes);
+
+            _nearbyItems.Clear();
+            if (_gatherableItems.Any(n => !n.Node?.Times.AlwaysUp() ?? false))
+            {
+                _nearbyItems.Add(_gatherableItems.First(n => n.Time.InRange(AutoGather.AdjustedServerTime)));
+            }
+            else
+            {
+                foreach (var target in _gatherableItems)
+                {
+                    if (target.Node is { } node && HasAnyNode(node.WorldPositions, nearbyNodes))
+                        _nearbyItems.Add(target);
+                }
+            }
+
+            LogNearbyItemsIfChanged();
+            return _nearbyItems.Count > 0;
+        }
+
+        // 與 WorldPositions.Keys.Any(nearbyNodes.Contains) 同序同短路。
+        private static bool HasAnyNode(Dictionary<uint, List<Vector3>> worldPositions, IReadOnlyList<uint> nearbyNodes)
+        {
+            foreach (var nodeId in worldPositions.Keys)
+            {
+                for (var i = 0; i < nearbyNodes.Count; i++)
+                {
+                    if (nearbyNodes[i] == nodeId)
+                        return true;
+                }
+            }
+
+            return false;
+        }
+
+        // 原本比的是 X8 字串；那個字串與 id 序列一一對應，所以比序列結果相同。
+        private void LogNearbyNodesIfChanged(IReadOnlyList<uint> nearbyNodes)
+        {
+            if (nearbyNodes.Count == _lastNearbyNodes.Count)
+            {
+                var same = true;
+                for (var i = 0; i < nearbyNodes.Count && same; i++)
+                    same = nearbyNodes[i] == _lastNearbyNodes[i];
+                if (same)
+                    return;
+            }
+
+            _lastNearbyNodes.Clear();
+            for (var i = 0; i < nearbyNodes.Count; i++)
+                _lastNearbyNodes.Add(nearbyNodes[i]);
+
+            if (LogGate.VerboseEnabled)
+                Svc.Log.Verbose($"Nearby nodes: {string.Join(", ", _lastNearbyNodes.Select(x => x.ToString("X8")))}.");
+        }
+
+        // 品項序列沒變＝字串沒變（名字跟著品項物件固定）；序列變了才組字串、照原本比對字串決定記不記。
+        private void LogNearbyItemsIfChanged()
+        {
+            if (_nearbyItemsLogged && _nearbyItems.Count == _lastNearbyItems.Count)
+            {
+                var same = true;
+                for (var i = 0; i < _nearbyItems.Count && same; i++)
+                    same = ReferenceEquals(_nearbyItems[i].Item, _lastNearbyItems[i]);
+                if (same)
+                    return;
+            }
+
+            if (LogGate.VerboseEnabled)
+            {
+                var previous = _lastNearbyItemsText ?? NearbyItemsText(_lastNearbyItems);
+                var text     = NearbyItemsText(_nearbyItems.Select(x => x.Item).ToList());
+                if (text != previous)
+                    Svc.Log.Verbose($"Nearby items: {text}");
+                _lastNearbyItemsText = text;
+            }
+            else
+            {
+                _lastNearbyItemsText = null;
+            }
+
+            _lastNearbyItems.Clear();
+            foreach (var target in _nearbyItems)
+                _lastNearbyItems.Add(target.Item);
+            _nearbyItemsLogged = true;
+        }
+
+        private static string NearbyItemsText(List<IGatherable> items)
+            => $"({items.Count}): {string.Join(", ", items.Select(x => x.Name))}.";
 
         /// <summary>
         /// Marks a node as visited.
@@ -96,7 +259,7 @@ namespace GatherBuddy.AutoGather.Lists
         {
             _gatheredSomething = true;
             // In almost all cases, the target is the first item in the list, so it's O(1).
-            var x = _gatherableItems.FirstOrDefault(x => x.Node.WorldPositions.ContainsKey(target.DataId));
+            var x = _gatherableItems.FirstOrDefault(x => x.Node?.WorldPositions.ContainsKey(target.BaseId) ?? false);
             if (x != default && x.Time != TimeInterval.Always && x.Node?.NodeType is NodeType.Legendary or NodeType.Unspoiled)
                 _visitedTimedNodes[x.Node] = x.Time;
         }
@@ -107,6 +270,9 @@ namespace GatherBuddy.AutoGather.Lists
             if (x.Time != TimeInterval.Always && x.Node.NodeType is NodeType.Legendary or NodeType.Unspoiled)
                 _visitedTimedNodes[x.Node] = x.Time;
         }
+
+        private static bool CanAutoFish(Fish fish)
+            => !fish.IsSpearFish && fish.FishingSpots.Count > 0;
 
         private bool NeedsGathering((Gatherable item, uint quantity) value)
         {
@@ -203,8 +369,17 @@ namespace GatherBuddy.AutoGather.Lists
                 // Prioritize timed nodes first.
                 .OrderBy(x => x.Time == TimeInterval.Always);
 
+            _skippedFish.Clear();
+            _skippedFish.AddRange(_listsManager.ActiveFish.Where(x => !CanAutoFish(x.Fish)).Where(NeedsGathering).Select(x => x.Fish));
+
             var fish = _listsManager.ActiveFish
+                // 所有採集目標都從這裡來：目標裡的魚一定是有釣場的竿釣魚，
+                // 下面取第一個釣場、後面「是魚就走竿釣」的分支才成立。
+                .Where(x => CanAutoFish(x.Fish))
                 .Where(NeedsGathering)
+                // 刻意不接雲冠群島靈天氣魚：上游「等到對的靈天氣才釣」的流程依賴沒移植的雲冠群島改寫，
+                // 少了它會在一般天氣白釣；這些魚在補上靈天氣條件前時段是 Invalid，本來就不會被選。
+                .Where(x => !x.Fish.UmbralWeather.IsUmbral)
                 .Where(x => (RequiresHomeWorld(x) && Functions.OnHomeWorld()) || !RequiresHomeWorld(x))
                 .Select(x => (x.Fish, x.Quantity, PreferredLocation: _listsManager.GetPreferredLocation(x.Fish) ?? x.Fish.FishingSpots.First()))
                 .Select(x => (x.Fish, x.PreferredLocation, Time: GatherBuddy.UptimeManager.NextUptime(x.Fish, adjustedServerTime).interval,
@@ -299,6 +474,10 @@ namespace GatherBuddy.AutoGather.Lists
         {
             _teleportationCosts.Clear();
 
+            // 費用表留空時 GetTeleportationCost 退回 int.MaxValue，排序照樣能跑。
+            if (!global::GatherBuddy.SeFunctions.Teleporter.IsTelepoAvailable())
+                return;
+
             var telepo = Telepo.Instance();
             if (telepo == null)
                 return;
@@ -334,12 +513,12 @@ namespace GatherBuddy.AutoGather.Lists
             {
                 _gatheredSomething = false;
                 var current = CurrentOrDefault;
-                foreach (var item in _gatherableItems.Where(NeedsGathering).Where(x => !_visitedTimedNodes.ContainsKey(x.Node)))
+                foreach (var item in _gatherableItems.Where(NeedsGathering).Where(x => x.Node is not { } node || !_visitedTimedNodes.ContainsKey(node)))
                 {
                     if (item == current)
                         return false;
 
-                    if (item.Node.Territory.Id != _lastTerritoryId)
+                    if (item.Location.Territory.Id != _lastTerritoryId)
                         break;
                 }
 
@@ -385,6 +564,7 @@ namespace GatherBuddy.AutoGather.Lists
             _lastUpdateTime  = TimeStamp.MinValue;
             _gatherableItems.Clear();
             _gatherableItems.TrimExcess();
+            _skippedFish.Clear();
             _teleportationCosts.Clear();
             _teleportationCosts.TrimExcess();
         }

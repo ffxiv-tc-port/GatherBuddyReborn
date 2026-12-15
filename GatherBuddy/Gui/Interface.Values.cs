@@ -1,4 +1,5 @@
-﻿using System;
+﻿using ECommons.ImGuiMethods;
+using System;
 using System.Numerics;
 using Dalamud.Interface.Utility;
 using Dalamud.Bindings.ImGui;
@@ -26,13 +27,13 @@ public partial class Interface
         Scale             = ImGuiHelpers.GlobalScale;
         ItemSpacing       = ImGui.GetStyle().ItemSpacing;
         FramePadding      = ImGui.GetStyle().FramePadding;
-        SelectorWidth     = Math.Max(ImGui.GetWindowSize().X * 0.15f, 150 * Scale);
-        SetInputWidth     = 200f * ImGuiHelpers.GlobalScale;
+        SelectorWidth     = Math.Max(ImGui.GetWindowSize().X * 0.15f, 150f.Scale());
+        SetInputWidth     = 200f.Scale();
         TextHeight        = ImGui.GetTextLineHeight();
         TextHeightSpacing = ImGui.GetTextLineHeightWithSpacing();
-        IconSize          = ImGuiHelpers.ScaledVector2(40, 40);
-        WeatherIconSize   = ImGuiHelpers.ScaledVector2(30, 30);
-        SmallIconSize     = ImGuiHelpers.ScaledVector2(20, 20);
+        IconSize          = new Vector2(40, 40).Scale();
+        WeatherIconSize   = new Vector2(30, 30).Scale();
+        SmallIconSize     = new Vector2(20, 20).Scale();
         LineIconSize      = new Vector2(TextHeight,             TextHeight);
         IconButtonSize    = new Vector2(ImGui.GetFrameHeight(), 0);
     }

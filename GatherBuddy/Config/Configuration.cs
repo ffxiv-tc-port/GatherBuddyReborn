@@ -54,6 +54,7 @@ public partial class Configuration : IPluginConfiguration
     public bool             PrintClipboardMessages    { get; set; } = true;
     public bool             HideClippy                { get; set; } = false;
     public bool             ShowStatusLine            { get; set; } = true;
+    public bool             ShowDebugTab              { get; set; } = false;
     public ModifiableHotkey MainInterfaceHotkey       { get; set; } = new();
     public bool             PlaceCustomWaymarks       { get; set; } = true;
     public GatheringType    PreferredGatheringType    { get; set; } = GatheringType.Multiple;
@@ -93,6 +94,7 @@ public partial class Configuration : IPluginConfiguration
     public int    SecondIntervalsRounding { get; set; } = 1;
     public bool   ShowCollectableHints    { get; set; } = true;
     public bool   ShowMultiHookHints      { get; set; } = true;
+    public bool   ShowOceanTypeHints      { get; set; } = true;
     
     // Fish Stats Tab
     public bool EnableFishStats       { get; set; } = false;

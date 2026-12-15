@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Dalamud.Interface.Windowing;
+using ECommons.ImGuiMethods;
 using GatherBuddy.Time;
 using Dalamud.Bindings.ImGui;
 using Functions = GatherBuddy.Plugin.Functions;
@@ -41,9 +42,12 @@ public partial class Interface : Window, IDisposable
 
     public override void PreDraw()
     {
+        // Dalamud 的每視窗不透明度是在 Window.PreDraw() 裡 push 的,不呼叫 base 會讓右鍵選單的
+        // 「不透明度」滑桿靜默失效(PostDraw 由旗標配對,未 push 就不會 pop,不會失衡)。
+        base.PreDraw();
         SetupValues();
         // Skip dalamud size constraints because that would just require unscaling, then scaling.
-        var minSize = new Vector2(MinSize,     17 * ImGui.GetTextLineHeightWithSpacing());
+        var minSize = new Vector2(MinSize.Scale(), 17 * ImGui.GetTextLineHeightWithSpacing());
         var maxSize = new Vector2(MinSize * 4, ImGui.GetIO().DisplaySize.Y * 15 / 16);
         ImGui.SetNextWindowSizeConstraints(minSize, maxSize);
     }
@@ -51,6 +55,7 @@ public partial class Interface : Window, IDisposable
     public override void Draw()
     {
         DrawHeader();
+        GatherBuddy.AutoGather.ResumeOffer.DrawBanner();
         using var tab = ImRaii.TabBar("ConfigTabs###GatherBuddyConfigTabs", ImGuiTabBarFlags.Reorderable);
         if (!tab)
             return;
@@ -67,7 +72,9 @@ public partial class Interface : Window, IDisposable
         DrawLocationsTab();
         DrawRecordTab();
         DrawStatsPageTab();
-        DrawDebugTab();
+        // 只藏分頁：除錯指令與 DebugMode 不經過這裡，分頁沒選中時本來就什麼都不跑。
+        if (GatherBuddy.Config.ShowDebugTab)
+            DrawDebugTab();
     }
 
     public void UpdateFlags()
@@ -95,6 +102,7 @@ public partial class Interface : Window, IDisposable
 
     public void Dispose()
     {
+        UnsubscribeDebugIpcEvents();
         _headerCache.Dispose();
         _weatherTable.Dispose();
         _itemTable.Dispose();

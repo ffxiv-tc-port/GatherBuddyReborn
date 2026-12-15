@@ -2,12 +2,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Net;
-using System.Net.Http;
 using System.Numerics;
-using System.Text;
-using System.Threading;
-using System.Threading.Tasks;
 using ECommons.MathHelpers;
 using GatherBuddy.Classes;
 using GatherBuddy.Models;
@@ -18,88 +13,87 @@ namespace GatherBuddy.FishTimer;
 
 public partial class FishRecorder
 {
-    public const  string                  RemoteUrl                 = "https://sevxzz9056.execute-api.us-east-1.amazonaws.com/fishwrap";
-    public const  string                  RemoteFishRecordsFileName = "GatherBuddy.CustomInfo.fish_records.json";
-    private const int                     RecordsPerRequest         = 100;
-    internal      List<FishRecord>        RemoteRecords             = [];
-    internal      Queue<FishRecord>       RecordsToUpload           = new();
-    public        Task                    RemoteRecordsUploadTask              { get; private set; } = Task.CompletedTask;
-    private       CancellationTokenSource RemoteRecordsCancellationTokenSource { get; }              = new();
-    public        DateTime                NextRemoteRecordsUpdate = DateTime.MinValue;
+    public const string RemoteFishRecordsFileName = "GatherBuddy.CustomInfo.fish_records.json";
 
-    public bool UploadTaskReady
-        => RemoteRecordsUploadTask.IsCompleted;
+    // 內嵌紀錄唯一的用途是站位：載入時只留「釣場 id → 有效站位（檔內順序）」，整份紀錄不常駐。
+    internal readonly Dictionary<uint, List<FishStation>> RemoteStations = [];
 
-    public void StopRemoteRecordsRequests()
+    /// <summary>一筆可站的釣魚位置；<see cref="FromLocal"/>＝取自本機紀錄（否則是內嵌紀錄）。</summary>
+    public readonly record struct FishStation(Vector3 Position, Angle Rotation, bool FromLocal);
+
+    private readonly Random            _random   = new();
+    private readonly List<FishStation> _stations = [];
+
+    // 內嵌在前、本機在後，只收有站位的紀錄。重用同一份清單 ⇒ 只在框架執行緒呼叫，結果用完即丟。
+    private List<FishStation> CollectStations(FishingSpot spot)
     {
-        RemoteRecordsCancellationTokenSource.Cancel();
-        WriteRemoteFile();
-    }
+        _stations.Clear();
+        var id = spot.Id;
+        if (RemoteStations.TryGetValue(id, out var remote))
+            _stations.AddRange(remote);
 
-    public void QueueHistoricalRecords()
-    {
-        var records = Records.Where(r => r.PositionDataValid).ToList();
-        foreach (var record in records)
+        foreach (var r in Records)
         {
-            RecordsToUpload.Enqueue(record);
+            if (r.FishingSpotId == id && r.PositionDataValid)
+                _stations.Add(new FishStation(r.Position, r.RotationAngle, true));
         }
-        GatherBuddy.Log.Information($"Queued {records.Count()} records for upload");
+
+        return _stations;
     }
 
-    private readonly Random _random = new();
-    public (Vector3 Position, Angle Rotation)? GetPositionForFishingSpot(FishingSpot spot)
+    /// <summary>從內嵌與本機紀錄裡均勻隨機挑一筆站位；沒有就回 null。</summary>
+    public FishStation? GetPositionForFishingSpot(FishingSpot spot)
     {
-        var allValidRecords = RemoteRecords.Union(Records).Where(r => r.FishingSpot == spot && r.PositionDataValid);
-        if (!allValidRecords.Any())
-            return null;
-
-        var random = _random.Next(0, allValidRecords.Count());
-        var selectedRecord = allValidRecords.ElementAt(random);
-        return (selectedRecord.Position, selectedRecord.RotationAngle);
+        var all = CollectStations(spot);
+        return all.Count == 0 ? null : all[_random.Next(all.Count)];
     }
 
-    private async Task UploadLocalRecords(CancellationToken cancellationToken = default)
+    /// <summary>
+    /// 挑離 <paramref name="from"/> 最近、且離每個 <paramref name="excluded"/> 都至少 <paramref name="excludeRadius"/> 米、
+    /// 離 <paramref name="avoid"/> 至少 <paramref name="minDistance"/> 米的站位。
+    /// 沒有夠遠的時改回離 <paramref name="avoid"/> 最遠的那筆（<c>MetMinDistance</c>＝false）；全被排除才回 null。
+    /// </summary>
+    public (FishStation Station, bool MetMinDistance)? GetNearestPositionForFishingSpot(FishingSpot spot, Vector3 from,
+        IReadOnlyList<Vector3> excluded, float excludeRadius, Vector3 avoid, float minDistance)
     {
-        if (RecordsToUpload.Count == 0)
+        FishStation? nearest = null, farthest = null;
+        float nearestDist = float.MaxValue, farthestAvoid = -1;
+        foreach (var s in CollectStations(spot))
         {
-            GatherBuddy.Log.Verbose("No records to upload.");
-        }
-        else
-        {
-            try
+            var skip = false;
+            foreach (var e in excluded)
             {
-                var records = new List<FishRecord>();
-                while (RecordsToUpload.TryDequeue(out var record) && records.Count < RecordsPerRequest)
+                if (Vector3.Distance(e, s.Position) < excludeRadius)
                 {
-                    records.Add(record);
+                    skip = true;
+                    break;
                 }
-
-                GatherBuddy.Log.Debug($"Uploading {records.Count} local fish records to remote server.");
-                var simpleRecords = new List<SimpleFishRecord>(records.Count);
-                foreach (var record in records)
-                {
-                    var simpleRecord = record.ToSimpleRecord();
-                    simpleRecords.Add(simpleRecord);
-                }
-
-                var       json     = JsonConvert.SerializeObject(simpleRecords);
-                var       content  = new StringContent(json, Encoding.UTF8, "application/json");
-                using var client   = new FishRecorderClient();
-                var       response = await client.PostAsync(RemoteUrl, content, cancellationToken);
-                if (!response.IsSuccessStatusCode)
-                    GatherBuddy.Log.Error($"Could not upload local fish records: {response.StatusCode}");
-                GatherBuddy.Log.Information($"Uploaded {records.Count} local fish records to remote server.");
             }
-            catch (Exception e)
+
+            if (skip)
+                continue;
+
+            var avoidDist = Vector3.Distance(s.Position, avoid);
+            if (avoidDist > farthestAvoid)
             {
-                GatherBuddy.Log.Error($"Could not upload local fish records:\n{e}");
+                farthestAvoid = avoidDist;
+                farthest      = s;
+            }
+
+            var d = Vector3.Distance(s.Position, from);
+            if (avoidDist >= minDistance && d < nearestDist)
+            {
+                nearestDist = d;
+                nearest     = s;
             }
         }
 
-        NextRemoteRecordsUpdate = DateTime.Now.AddMinutes(1);
+        if (nearest.HasValue)
+            return (nearest.Value, true);
+        return farthest.HasValue ? (farthest.Value, false) : null;
     }
 
-
+    // 刻意不把 RemoteRecords 寫進設定資料夾：這份只讀內嵌資源，不下載也不上傳。
     private void LoadRemoteFile()
     {
         try
@@ -107,79 +101,29 @@ public partial class FishRecorder
             var embeddedResource = typeof(FishRecorder).Assembly.GetManifestResourceStream(RemoteFishRecordsFileName);
             if (embeddedResource == null)
                 throw new FileNotFoundException($"Could not find embedded resource {RemoteFishRecordsFileName}");
-            using var reader = new StreamReader(embeddedResource);
-            var       json   = reader.ReadToEnd();
-            var       records = JsonConvert.DeserializeObject<List<SimpleFishRecord>>(json);
+            // 等同 JsonConvert.DeserializeObject（同預設設定、檢查多餘內容），直接讀串流：這份內嵌資料約 5 MB，先讀成字串要多配置約 20 MB。
+            using var reader     = new StreamReader(embeddedResource);
+            using var json       = new JsonTextReader(reader);
+            var       serializer = JsonSerializer.CreateDefault();
+            serializer.CheckAdditionalContent = true;
+            var records = serializer.Deserialize<List<SimpleFishRecord>>(json);
             if (records == null)
                 throw new JsonException("Could not deserialize remote fish records.");
 
             foreach (var record in records)
             {
                 var fishRecord = FishRecord.FromSimpleRecord(record);
-                RemoteRecords.Add(fishRecord);
+                if (!fishRecord.PositionDataValid)
+                    continue;
+
+                if (!RemoteStations.TryGetValue(fishRecord.FishingSpotId, out var list))
+                    RemoteStations[fishRecord.FishingSpotId] = list = [];
+                list.Add(new FishStation(fishRecord.Position, fishRecord.RotationAngle, false));
             }
         }
         catch (Exception e)
         {
             GatherBuddy.Log.Error($"Could not read fish record file {FishRecordFileName}:\n{e}");
-        }
-    }
-
-    private void WriteRemoteFile()
-    {
-        var file = new FileInfo(Path.Combine(FishRecordDirectory.FullName, RemoteFishRecordsFileName));
-        WriteFileInternal(file, true);
-    }
-
-    private class FishRecorderClient : HttpClient
-    {
-        internal FishRecorderClient()
-            : base(new RateLimitingHandler(new HttpClientHandler()))
-        {
-            var version = typeof(GatherBuddy).Assembly.GetName().Version?.ToString() ?? "0.0.0.0";
-            DefaultRequestHeaders.Add("X-Client-Version", version);
-
-            DefaultRequestHeaders.UserAgent.Clear();
-            DefaultRequestHeaders.UserAgent.ParseAdd($"GatherBuddyReborn/{version} (https://github.com/FFXIV-CombatReborn/GatherBuddyReborn)");
-        }
-    }
-
-    private class RateLimitingHandler : DelegatingHandler
-    {
-        internal RateLimitingHandler(HttpMessageHandler innerHandler)
-            : base(innerHandler)
-        { }
-
-        protected override async Task<HttpResponseMessage> SendAsync(
-            HttpRequestMessage request,
-            CancellationToken cancellationToken)
-        {
-            while (true)
-            {
-                var response = await base.SendAsync(request, cancellationToken);
-
-                if (response.IsSuccessStatusCode)
-                {
-                    return response;
-                }
-                else if (response.StatusCode == HttpStatusCode.TooManyRequests) // 429
-                {
-                    if (response.Headers.TryGetValues("X-Rate-Limit-Reset", out var values)
-                     && int.TryParse(values.FirstOrDefault(), out var retrySeconds))
-                    {
-                        await Task.Delay(TimeSpan.FromSeconds(retrySeconds), cancellationToken);
-                    }
-                    else
-                    {
-                        await Task.Delay(TimeSpan.FromSeconds(10), cancellationToken);
-                    }
-                }
-                else
-                {
-                    response.EnsureSuccessStatusCode();
-                    return response;
-                }
-            }
         }
     }
 }

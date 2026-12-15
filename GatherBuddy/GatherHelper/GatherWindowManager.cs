@@ -84,14 +84,17 @@ public partial class GatherWindowManager : IDisposable
 
         try
         {
-            var text = JsonConvert.SerializeObject(Presets.Select(p => new GatherWindowPreset.Config(p)), Formatting.Indented);
-            File.WriteAllText(file.FullName, text);
+            var text = Serialize();
+            Functions.WriteSaveFile(file, text, "Error serializing gather window data");
         }
         catch (Exception e)
         {
             GatherBuddy.Log.Error($"Error serializing gather window data:\n{e}");
         }
     }
+
+    private string Serialize()
+        => JsonConvert.SerializeObject(Presets.Select(p => new GatherWindowPreset.Config(p)), Formatting.Indented);
 
     public static GatherWindowManager Load(AlarmManager alarms)
     {
@@ -117,6 +120,8 @@ public partial class GatherWindowManager : IDisposable
 
             if (change)
             {
+                Functions.BackupBeforeRewriteSaveFile(file, text, ret.Serialize, "載入時有採集視窗預設項目被略過或修正",
+                    "這次不寫回；之後改任何採集視窗設定都會用目前的資料整份覆寫原檔。");
                 Dalamud.Notifications.AddNotification(new Notification()
                 {
                     Title = "GatherBuddy Error",
@@ -130,6 +135,7 @@ public partial class GatherWindowManager : IDisposable
         catch (Exception e)
         {
             GatherBuddy.Log.Error($"Error deserializing gather window data:\n{e}");
+            Functions.BackupUnreadableSaveFile(file, e, "這次已用讀進來的部分（可能是空的）立即覆寫原檔。");
             ret.Save();
         }
 

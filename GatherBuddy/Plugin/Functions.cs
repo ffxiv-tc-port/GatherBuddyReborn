@@ -44,6 +44,37 @@ public static class Functions
         return new FileInfo(Path.Combine(dir.FullName, fileName));
     }
 
+    // 只換寫入方式（原子、背景依序）；序列化仍在呼叫端執行緒，失敗照舊記 Error。
+    public static void WriteSaveFile(FileInfo file, string text, string failureMessage)
+        => ConfigFileSafety.EnqueueWrite(file.FullName, text, failureMessage, s => GatherBuddy.Log.Error(s));
+
+    // 讀壞、即將被覆寫之前呼叫；consequence 寫「之後會怎樣寫回這個檔」。回傳備份檔路徑，備份失敗回 null。
+    public static string? BackupUnreadableSaveFile(FileInfo file, Exception e, string consequence)
+        => BackupUnreadableSaveFile(file, $"讀取失敗（{e.GetType().Name}: {e.Message}）", consequence);
+
+    public static string? BackupUnreadableSaveFile(FileInfo file, string reason, string consequence)
+        => ConfigFileSafety.BackupUnreadable(file.FullName, reason,
+            $"{consequence}另有啟動時的整包備份在 {AutomaticBackupDirectory()}。", s => GatherBuddy.Log.Information(s));
+
+    // 部分載入後、寫回（立即或之後改設定時）之前呼叫；寫回內容與原檔相同就什麼都不做。
+    public static void BackupBeforeRewriteSaveFile(FileInfo file, string originalText, Func<string> newText, string reason, string consequence)
+        => ConfigFileSafety.BackupBeforeRewrite(file.FullName, originalText, newText, reason,
+            $"{consequence}另有啟動時的整包備份在 {AutomaticBackupDirectory()}。", s => GatherBuddy.Log.Information(s));
+
+    // 與 OtterGui Backup.CreateBackupDirectory 同規則：<pluginConfigs 的上一層>/backups/<設定資料夾名>。
+    private static string AutomaticBackupDirectory()
+    {
+        try
+        {
+            var dir = Dalamud.PluginInterface.ConfigDirectory;
+            return Path.Combine(dir.Parent!.Parent!.FullName, "backups", dir.Name);
+        }
+        catch (Exception)
+        {
+            return "?";
+        }
+    }
+
     public static bool CompareCi(string lhs, string rhs)
         => string.Compare(lhs, rhs, StringComparison.InvariantCultureIgnoreCase) == 0;
 
@@ -126,14 +157,19 @@ public static class Functions
 
     public static bool OnHomeWorld()
     {
-        var world = Dalamud.ClientState.LocalPlayer?.CurrentWorld;
-        var home = Dalamud.ClientState.LocalPlayer?.HomeWorld;
+        var world = Dalamud.Objects.LocalPlayer?.CurrentWorld;
+        var home = Dalamud.Objects.LocalPlayer?.HomeWorld;
         return world?.Value.RowId == home?.Value.RowId;
     }
 
     public static bool InIslandSanctuary()
         => Dalamud.GameData.GetExcelSheet<TerritoryType>()
             .GetRowOrDefault(Dalamud.ClientState.TerritoryType)?.TerritoryIntendedUse.RowId == 49;
+
+    // TerritoryIntendedUse 2＝旅店房間、14＝住宅內（含公會工坊與公寓大廳）；住宅區室外（13）不算。
+    public static bool AtHome()
+        => Dalamud.GameData.GetExcelSheet<TerritoryType>()
+            .GetRowOrDefault(Dalamud.ClientState.TerritoryType)?.TerritoryIntendedUse.RowId is 2 or 14;
 
     public static bool Move<T>(IList<T> list, int idx1, int idx2)
     {

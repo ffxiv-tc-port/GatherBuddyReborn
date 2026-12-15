@@ -38,15 +38,20 @@ public class LocationManager
             Save();
     }
 
-    public void SetXCoord(ILocation loc, int newCoord)
+    /// <param name="save">
+    /// Pass false while a drag/slider is still active. Save() re-serializes every gathering node and fishing spot,
+    /// so doing it on every frame of a drag stalls the render thread.
+    /// </param>
+    public void SetXCoord(ILocation loc, int newCoord, bool save = true)
     {
-        if (loc.SetXCoord(newCoord))
+        if (loc.SetXCoord(newCoord) && save)
             Save();
     }
 
-    public void SetYCoord(ILocation loc, int newCoord)
+    /// <param name="save">See <see cref="SetXCoord"/>.</param>
+    public void SetYCoord(ILocation loc, int newCoord, bool save = true)
     {
-        if (loc.SetYCoord(newCoord))
+        if (loc.SetYCoord(newCoord) && save)
             Save();
     }
 
@@ -56,9 +61,10 @@ public class LocationManager
             Save();
     }
 
-    public void SetRadius(ILocation loc, ushort newRadius)
+    /// <param name="save">See <see cref="SetXCoord"/>.</param>
+    public void SetRadius(ILocation loc, ushort newRadius, bool save = true)
     {
-        if (loc.SetRadius(newRadius))
+        if (loc.SetRadius(newRadius) && save)
             Save();
     }
 
@@ -71,7 +77,7 @@ public class LocationManager
         try
         {
             var text = CustomLocationData();
-            File.WriteAllText(file.FullName, text);
+            Functions.WriteSaveFile(file, text, $"Could not write custom locations to file {file.FullName}");
         }
         catch (Exception e)
         {
@@ -126,11 +132,16 @@ public class LocationManager
             }
 
             if (changes)
+            {
+                Functions.BackupBeforeRewriteSaveFile(file, text, ret.CustomLocationData, "載入時有自訂位置被略過或修正",
+                    "這次會用讀進來的結果立即覆寫原檔。");
                 ret.Save();
+            }
         }
         catch (Exception e)
         {
             GatherBuddy.Log.Error($"Error loading custom infos:\n{e}");
+            Functions.BackupUnreadableSaveFile(file, e, "這次不寫回；之後改任何自訂位置都會用目前的資料整份覆寫原檔。");
         }
 
         return ret;
