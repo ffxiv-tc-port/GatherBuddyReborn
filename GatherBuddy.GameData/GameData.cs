@@ -180,7 +180,7 @@ public class GameData
                 .Concat(
                     DataManager.GetExcelSheet<SpearfishingNotebook>()
                         .Where(sf => sf.PlaceName.RowId != 0 && sf.TerritoryType.RowId > 0)
-                        .Select(sf => new FishingSpot(this, sf)))
+                        .Select(sf => new FishingSpot(this, sf, tmpGatheringPoints)))
                 .Where(f => f.Territory.Id != 0)
                 .ToFrozenDictionary(f => f.Id, f => f);
             Log.Verbose("Collected {NumFishingSpots} different fishing spots.", FishingSpots.Count);

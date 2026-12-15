@@ -58,6 +58,7 @@ namespace GatherBuddy.AutoGather
             ArtisanExporter              =  new Reflection.ArtisanExporter(plugin.AutoGatherListsManager);
             ResumeOffer                  =  new ReloadResumeOffer(this, Dalamud.PluginInterface.ConfigDirectory.FullName);
             LoadAutoHookRecord();
+            LoadAutoGigRecord();
             Svc.Chat.CheckMessageHandled += OnMessageHandled;
             Svc.Toasts.QuestToast        += OnQuestToastForFishing;
             Dalamud.ClientState.Logout   += OnLogout;
@@ -163,6 +164,7 @@ namespace GatherBuddy.AutoGather
                     // 具名壓制租約:停用就立刻還回去,不要讓 AutoRetainer 等到租約逾時(5 分鐘)才恢復。
                     AutoRetainerSuppression.ReleaseNow("自動採集已停用");
                     EndAutoHookFishing("自動採集已停用", false);
+                    EndAutoGigSession("自動採集已停用", false);
                     // 借走 AutoHook 的啟用開關就要還(與啟用分支的 SuppressNow 成對)。
                     AutoHookSuppression.RestoreNow("自動採集已停用");
                     ResetTeleportBusyGate();
@@ -186,6 +188,7 @@ namespace GatherBuddy.AutoGather
                     FishingSpotData.Clear();
                     _autoHookFallbackFish.Clear();
                     ResetSkippedFishNotices();
+                    ResetSpearfishing();
                 }
                 else
                 {
@@ -297,7 +300,7 @@ namespace GatherBuddy.AutoGather
             //    對稱借還),那條路沒有續約這回事,只會週期性確認 AutoHook 還在不在。
             // 交棒給 AutoHook 期間不壓制它(先讓 TickAutoHookFishing 判斷要不要收尾)。
             TickAutoHookFishing();
-            AutoHookSuppression.Sync(Enabled && _autoHookFishing == null);
+            AutoHookSuppression.Sync(Enabled && _autoHookFishing == null && _autoGigSession == null);
 
             // Always check these first
             if (!IsGathering)
@@ -310,6 +313,10 @@ namespace GatherBuddy.AutoGather
 
             // 放在所有提早 return 之前：被 CanAct 擋住的那幾幀也要記到「最後一次忙」，安靜期才從忙完那一刻起算。
             ObserveTeleportBusy();
+
+            // 刺魚交給 AutoHook 期間只做交棒的判斷：刺魚視窗開著時 CanAct／IsGathering 的值不明，放在它們之前。
+            if (TickAutoGig())
+                return;
 
             // If we are not gathering and _currentGatherTarget is set, we just finished gathering or left the node
             if (!IsGathering && _currentGatherTarget != null)
@@ -452,6 +459,18 @@ namespace GatherBuddy.AutoGather
                 // 停用（清空清單）只經 TaskManager 排隊，這一幀內不會發生 ⇒ 算一次就等於原本惰性序列的每次列舉。
                 _activeItemList.CopyNextFish(Array.Empty<uint>(), _fishTargets);
                 var fish = _fishTargets;
+                // 刺魚目標不走竿釣（站位、拋竿、提鉤都不適用）：正在竿釣就收竿，其餘等採集狀態退掉再分派。
+                if (Player.Job == Job.FSH && fish.Count > 0 && fish[0].FishingSpot is { Spearfishing: true })
+                {
+                    if (IsFishing)
+                    {
+                        EndAutoHookFishing("下一個目標是刺魚", true);
+                        QueueQuitFishingTasks();
+                    }
+
+                    return;
+                }
+
                 if (fish.Count > 0 && Player.Job == Job.FSH)
                 {
                     // 魚警戒剛換了站位就不要在原地再拋一竿。
@@ -858,6 +877,13 @@ namespace GatherBuddy.AutoGather
             {
                 if (!ChangeGearSet(next.First().Location.GatheringType.ToGroup(), 2400))
                     AbortAutoGather(reason: "Could not change to the required gear set.");
+            }
+
+            if (next.First().FishingSpot is { Spearfishing: true })
+            {
+                EndAutoHookFishing("下一個目標是刺魚", true);
+                DoSpearfishMovement(next);
+                return;
             }
 
             if (next.First().Fish != null)
@@ -1623,6 +1649,7 @@ namespace GatherBuddy.AutoGather
             // 🔴 最先做:卸載時一定要把壓制租約還回去,否則 AutoRetainer 要等到逾時(5 分鐘)才會恢復。
             AutoRetainerSuppression.ReleaseNow("GatherBuddyReborn 正在卸載");
             EndAutoHookFishing("GatherBuddyReborn 正在卸載", false);
+            EndAutoGigSession("GatherBuddyReborn 正在卸載", false);
             AutoHookSuppression.RestoreNow("GatherBuddyReborn 正在卸載");
             StopOwnNavigation("卸載時");
             YesAlready.Unlock();

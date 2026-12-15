@@ -63,7 +63,17 @@ public class FishingSpot : IComparable<FishingSpot>, ILocation
     public bool Spearfishing
         => _data is SpearfishingNotebook;
 
+    /// <summary>
+    /// 刺魚場：GatheringPoint 列號→世界座標（和 GatheringNode 同形、與 WorldCoords 共用 List）；竿釣場恆空。
+    /// </summary>
     public Dictionary<uint, List<Vector3>> WorldPositions { get; internal set; } = new();
+
+    public bool IsShadowNode
+        => _data is SpearfishingNotebook { IsShadowNode: true };
+
+    /// <summary>刺魚場要求的捕魚人等級；竿釣場回 0。</summary>
+    public int GatheringLevel
+        => _data is SpearfishingNotebook sf ? sf.GatheringLevel : 0;
 
     public int CompareTo(FishingSpot? obj)
         => SheetId.CompareTo(obj?.SheetId ?? 0);
@@ -92,7 +102,8 @@ public class FishingSpot : IComparable<FishingSpot>, ILocation
             item.FishingSpots.Add(this);
     }
 
-    public FishingSpot(GameData data, SpearfishingNotebook spot)
+    public FishingSpot(GameData data, SpearfishingNotebook spot,
+        IReadOnlyDictionary<uint, List<uint>>? gatheringPoints = null)
     {
         _data     = spot;
         Territory = data.FindOrAddTerritory(spot.TerritoryType.Value) ?? Territory.Invalid;
@@ -117,6 +128,10 @@ public class FishingSpot : IComparable<FishingSpot>, ILocation
          ?? [];
         foreach (var item in Items)
             item.FishingSpots.Add(this);
+
+        if (gatheringPoints != null && gatheringPoints.TryGetValue(spot.GatheringPointBase.RowId, out var points))
+            foreach (var point in points)
+                WorldPositions[point] = data.WorldCoords.TryGetValue(point, out var wc) ? wc : new List<Vector3>();
     }
 
     private static TerritoryType? FishingSpotTerritoryHacks(GameData data, FishingSpotRow spot)

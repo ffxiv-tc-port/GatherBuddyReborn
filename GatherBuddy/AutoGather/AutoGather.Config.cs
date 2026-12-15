@@ -110,6 +110,15 @@ namespace GatherBuddy.AutoGather
         /// <summary>交給 AutoHook 時直接用使用者在 AutoHook 選好的 preset，不另外建立。</summary>
         public bool AutoHookUseSelectedPreset { get; set; } = false;
 
+        /// <summary>清單上的刺魚交給 AutoHook 自動刺：GatherBuddy 只負責到點、開刺魚視窗與收尾，不按刺魚視窗。</summary>
+        public bool AutoSpearfish { get; set; } = false;
+
+        /// <summary>刺魚視窗開著、這麼久沒刺到目標魚就先改刺本點全部的魚，再一次就停止自動採集。</summary>
+        public int SpearfishIdleSeconds { get; set; } = 60;
+
+        /// <summary>這麼久都沒靠近任何一個刺魚點，就略過這個刺魚場。</summary>
+        public int SpearfishApproachTimeoutSeconds { get; set; } = 120;
+
         public bool UseNavigation { get; set; } = true;
 
         /// <summary>

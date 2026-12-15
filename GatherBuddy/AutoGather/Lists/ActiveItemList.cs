@@ -42,6 +42,13 @@ namespace GatherBuddy.AutoGather.Lists
 
         private readonly List<Fish> _skippedFish = [];
 
+        // 與 _skippedFish 逐項對應的略過原因；分開放是因為 SkippedFish 的型別有離線探針在讀。
+        private readonly List<FishSkipReason> _skippedFishReasons = [];
+
+        // 這一輪自動採集判定到不了或開不了視窗的刺魚場（FishingSpot.Id）、交不給 AutoHook 的刺魚（道具 id）；停用自動採集時清空。
+        private readonly HashSet<uint> _blockedSpearfishSpots = [];
+        private readonly HashSet<uint> _blockedSpearfish      = [];
+
         // 上次更新時通過目標過濾（竿釣、非靈天氣、伺服器限制）且等得到時段的魚，不論現在是否在時段內。
         private readonly List<(Fish Fish, uint Quantity)> _waitableFish = [];
 
@@ -54,6 +61,28 @@ namespace GatherBuddy.AutoGather.Lists
         /// </summary>
         internal IReadOnlyList<Fish> SkippedFish
             => _skippedFish;
+
+        /// <summary>與 <see cref="SkippedFish"/> 同長、逐項對應。</summary>
+        internal IReadOnlyList<FishSkipReason> SkippedFishReasons
+            => _skippedFishReasons;
+
+        /// <summary>這個刺魚場這一輪不再選；下次更新清單時生效。</summary>
+        internal void BlockSpearfishSpot(FishingSpot spot)
+        {
+            if (_blockedSpearfishSpots.Add(spot.Id))
+                _activeItemsChanged = true;
+        }
+
+        /// <summary>這條刺魚這一輪不再選；下次更新清單時生效。</summary>
+        internal void BlockSpearfish(uint itemId)
+        {
+            if (_blockedSpearfish.Add(itemId))
+                _activeItemsChanged = true;
+        }
+
+        /// <summary>下一次取目標時重算清單（刺完一個點、背包數量可能沒觸發重算時用）。</summary>
+        internal void RequestUpdate()
+            => _activeItemsChanged = true;
 
         internal ReadOnlyDictionary<GatheringNode, TimeInterval> DebugVisitedTimedLocations
             => _visitedTimedNodes.AsReadOnly();
@@ -303,6 +332,85 @@ namespace GatherBuddy.AutoGather.Lists
         private static bool CanAutoFish(Fish fish)
             => !fish.IsSpearFish && fish.FishingSpots.Count > 0;
 
+        /// <summary>
+        /// 自動刺魚要用的刺魚場：非影子、有座標、等級夠、這一輪沒被判定到不了；偏好的刺魚場可用就用它。
+        /// 回 null 時 <paramref name="reason"/> 是走得最遠的那一關（沒刺魚場＜影子＜沒座標＜等級＜到不了）。
+        /// </summary>
+        private FishingSpot? UsableSpearfishSpot(Fish fish, int fisherLevel, out FishSkipReason reason)
+        {
+            if (!GatherBuddy.Config.AutoGatherConfig.AutoSpearfish)
+            {
+                reason = FishSkipReason.SpearfishOff;
+                return null;
+            }
+
+            if (fish.ItemData.IsCollectable)
+            {
+                reason = FishSkipReason.SpearfishCollectable;
+                return null;
+            }
+
+            if (_blockedSpearfish.Contains(fish.ItemId))
+            {
+                reason = FishSkipReason.SpearfishHandoffFailed;
+                return null;
+            }
+
+            reason = FishSkipReason.SpearfishNoSpot;
+            FishingSpot? first = null;
+            var preferred = _listsManager.GetPreferredLocation(fish) as FishingSpot;
+            foreach (var spot in fish.FishingSpots)
+            {
+                if (!spot.Spearfishing)
+                    continue;
+
+                if (spot.IsShadowNode)
+                {
+                    reason = Max(reason, FishSkipReason.SpearfishShadowOnly);
+                    continue;
+                }
+
+                if (!HasAnyPosition(spot.WorldPositions))
+                {
+                    reason = Max(reason, FishSkipReason.SpearfishNoPositions);
+                    continue;
+                }
+
+                if (fisherLevel < spot.GatheringLevel)
+                {
+                    reason = Max(reason, FishSkipReason.SpearfishLevelTooLow);
+                    continue;
+                }
+
+                if (_blockedSpearfishSpots.Contains(spot.Id))
+                {
+                    reason = Max(reason, FishSkipReason.SpearfishUnreachable);
+                    continue;
+                }
+
+                if (ReferenceEquals(spot, preferred))
+                    return spot;
+
+                first ??= spot;
+            }
+
+            return first;
+
+            static FishSkipReason Max(FishSkipReason a, FishSkipReason b)
+                => a > b ? a : b;
+        }
+
+        private static bool HasAnyPosition(Dictionary<uint, List<Vector3>> worldPositions)
+        {
+            foreach (var list in worldPositions.Values)
+            {
+                if (list.Count > 0)
+                    return true;
+            }
+
+            return false;
+        }
+
         private bool NeedsGathering((Gatherable item, uint quantity) value)
         {
             var (item, quantity) = value;
@@ -411,18 +519,39 @@ namespace GatherBuddy.AutoGather.Lists
                 .OrderBy(x => x.Time == TimeInterval.Always);
 
             _skippedFish.Clear();
-            _skippedFish.AddRange(_listsManager.ActiveFish.Where(x => !CanAutoFish(x.Fish)).Where(NeedsGathering).Select(x => x.Fish));
+            _skippedFishReasons.Clear();
+            var fisherLevel = DiscipleOfLand.FisherLevel;
+            var spearSpots  = new Dictionary<Fish, FishingSpot>();
+            foreach (var x in _listsManager.ActiveFish.Where(x => !CanAutoFish(x.Fish)).Where(NeedsGathering))
+            {
+                if (!x.Fish.IsSpearFish)
+                {
+                    _skippedFish.Add(x.Fish);
+                    _skippedFishReasons.Add(FishSkipReason.NoFishingSpot);
+                }
+                else if (UsableSpearfishSpot(x.Fish, fisherLevel, out var reason) is { } spot)
+                {
+                    spearSpots[x.Fish] = spot;
+                }
+                else
+                {
+                    _skippedFish.Add(x.Fish);
+                    _skippedFishReasons.Add(reason);
+                }
+            }
 
             var fishCandidates = _listsManager.ActiveFish
-                // 所有採集目標都從這裡來：目標裡的魚一定是有釣場的竿釣魚，
-                // 下面取第一個釣場、後面「是魚就走竿釣」的分支才成立。
-                .Where(x => CanAutoFish(x.Fish))
+                // 所有採集目標都從這裡來：竿釣魚一定有釣場、刺魚一定帶著 UsableSpearfishSpot 選好的刺魚場，
+                // 後面「刺魚場走刺魚、其餘走竿釣」的分派才成立。
+                .Where(x => CanAutoFish(x.Fish) || spearSpots.ContainsKey(x.Fish))
                 .Where(NeedsGathering)
                 // 刻意不接雲冠群島靈天氣魚：上游「等到對的靈天氣才釣」的流程依賴沒移植的雲冠群島改寫，
                 // 少了它會在一般天氣白釣；這些魚在補上靈天氣條件前時段是 Invalid，本來就不會被選。
                 .Where(x => !x.Fish.UmbralWeather.IsUmbral)
                 .Where(x => (RequiresHomeWorld(x) && Functions.OnHomeWorld()) || !RequiresHomeWorld(x))
-                .Select(x => (x.Fish, x.Quantity, PreferredLocation: _listsManager.GetPreferredLocation(x.Fish) ?? x.Fish.FishingSpots.First()))
+                .Select(x => (x.Fish, x.Quantity, PreferredLocation: spearSpots.TryGetValue(x.Fish, out var spear)
+                    ? spear
+                    : _listsManager.GetPreferredLocation(x.Fish) ?? x.Fish.FishingSpots.First()))
                 .Select(x => (x.Fish, x.PreferredLocation, Time: GatherBuddy.UptimeManager.NextUptime(x.Fish, adjustedServerTime).interval,
                     x.Quantity))
                 .ToList();
@@ -617,6 +746,9 @@ namespace GatherBuddy.AutoGather.Lists
             _gatherableItems.Clear();
             _gatherableItems.TrimExcess();
             _skippedFish.Clear();
+            _skippedFishReasons.Clear();
+            _blockedSpearfishSpots.Clear();
+            _blockedSpearfish.Clear();
             _waitableFish.Clear();
             _waitableItems.Clear();
             _teleportationCosts.Clear();
@@ -630,6 +762,20 @@ namespace GatherBuddy.AutoGather.Lists
                 _listsManager.ActiveItemsChanged -= OnActiveItemsChanged;
             }
         }
+    }
+
+    /// <summary>自動採集略過一條魚的原因；刺魚的幾種依判斷順序排列，數值越大＝走得越遠。</summary>
+    internal enum FishSkipReason : byte
+    {
+        NoFishingSpot,
+        SpearfishOff,
+        SpearfishCollectable,
+        SpearfishHandoffFailed,
+        SpearfishNoSpot,
+        SpearfishShadowOnly,
+        SpearfishNoPositions,
+        SpearfishLevelTooLow,
+        SpearfishUnreachable,
     }
 
     public record struct GatherTarget(IGatherable Item, ILocation Location, TimeInterval Time, uint Quantity)

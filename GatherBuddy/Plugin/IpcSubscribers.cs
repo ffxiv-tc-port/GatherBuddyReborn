@@ -691,6 +691,26 @@ namespace GatherBuddy.Plugin
 
         [EzIPC("AutoHook.GetEffectivePluginState", applyPrefix: false)]
         internal static readonly Func<bool> GetEffectivePluginState;
+
+        // ── 刺魚交給 AutoHook 的自動刺魚（AutoGather.AutoGig.cs）────────────────────────
+        // 提供端 AutoHook/IPC/AutoHookIPC.cs；GetSelectedGigPresetName 回 string?（逾時＝null），不可宣告成 string。
+        [EzIPC("AutoHook.GetAutoGigState", applyPrefix: false)]
+        internal static readonly Func<bool> GetAutoGigState;
+
+        [EzIPC("AutoHook.SetAutoGigState", applyPrefix: false)]
+        internal static readonly Action<bool> SetAutoGigState;
+
+        [EzIPC("AutoHook.GetSelectedGigPresetName", applyPrefix: false)]
+        internal static readonly Func<string?> GetSelectedGigPresetName;
+
+        [EzIPC("AutoHook.CreateAndSelectAnonymousGigPreset", applyPrefix: false)]
+        internal static readonly Func<uint[], string> CreateAndSelectAnonymousGigPreset;
+
+        [EzIPC("AutoHook.DeleteAnonymousGigPreset", applyPrefix: false)]
+        internal static readonly Func<string, bool> DeleteAnonymousGigPreset;
+
+        [EzIPC("AutoHook.SetPresetAutogig", applyPrefix: false)]
+        internal static readonly Action<string> SetPresetAutogig;
     }
 
     internal static class AutoRetainer

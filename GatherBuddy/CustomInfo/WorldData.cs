@@ -174,6 +174,8 @@ namespace GatherBuddy.CustomInfo
                     WorldLocationsByNodeId[nodeId] = list = [];
                 foreach (var node in GatherBuddy.GameData.GatheringNodes.Values.Where(v => v.WorldPositions.ContainsKey(nodeId)))
                     node.WorldPositions[nodeId] = list;
+                foreach (var spot in GatherBuddy.GameData.FishingSpots.Values.Where(s => s.Spearfishing && s.WorldPositions.ContainsKey(nodeId)))
+                    spot.WorldPositions[nodeId] = list;
             }
                 
             if (!list.Contains(location))

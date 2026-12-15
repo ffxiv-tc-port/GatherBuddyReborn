@@ -252,6 +252,17 @@ public partial class Interface
                 GatherBuddy.Config.AutoGatherConfig.AutoHookUseSelectedPreset, b => GatherBuddy.Config.AutoGatherConfig.AutoHookUseSelectedPreset = b);
         }
 
+        public static void DrawAutoSpearfishBox()
+        {
+            if (DrawCheckbox("Auto spearfishing###GbrAutoSpearfish".Loc(),
+                    "Spearfish on the list is handed to AutoHook's auto gig: GatherBuddy goes to the spearfishing node and opens the window, AutoHook does the gigging. A temporary gig preset is made for the target fish and deleted afterwards, and your AutoHook settings are restored.\nNot supported yet: shadow nodes and collectable spearfish. If AutoHook is missing or too old, a node cannot be reached, or the window stays open without catching anything, the fish is skipped or auto-gather stops, and you are told in chat.".Loc(),
+                    GatherBuddy.Config.AutoGatherConfig.AutoSpearfish, b => GatherBuddy.Config.AutoGatherConfig.AutoSpearfish = b))
+            {
+                ImGui.SameLine();
+                ImGuiEx.PluginAvailabilityIndicator([new ImGuiEx.RequiredPluginInfo("AutoHook")]);
+            }
+        }
+
         public static void DrawSneakBeforeFishingBox()
             => DrawCheckbox("Use Sneak before fishing".Loc(),
                 "When auto-fishing as a Fisher, cast Sneak after arriving at the fishing spot if it is not already active.\nNot cast while in combat, while mounted, or when the action cannot be used.".Loc(),
@@ -1203,6 +1214,7 @@ public partial class Interface
                 ConfigFunctions.DrawCheckRetainersBox();
                 ConfigFunctions.DrawSneakBeforeFishingBox();
                 ConfigFunctions.DrawFishWithAutoHookBox();
+                ConfigFunctions.DrawAutoSpearfishBox();
                 ConfigFunctions.DrawAlwaysMapsBox();
                 SettingsSearch.EndGroup();
             }
