@@ -62,6 +62,39 @@ internal sealed class AutoGigSession(uint spotId, uint nodeId, string presetName
 
     public int  LastCount;
     public bool SwitchedToAllFish;
+
+    /// <summary>換全魚 preset 時沒刪到的舊匿名 preset；呼叫端接手當殘留清理，非 null 期間不可遺失。</summary>
+    public string? LeftoverPreset;
+}
+
+/// <summary>
+/// 靠近刺魚點的計時：只累計連續兩次呼叫之間的時間，間隔超過 <see cref="MaxGapMs"/>（中途去做別的、產生路徑、讓位手動操作）不算，
+/// 所以離開又回到同一個刺魚場不會一回來就判逾時。
+/// </summary>
+internal sealed class SpearApproachTimer
+{
+    public const long MaxGapMs = 1_000;
+
+    private long _lastMs;
+    private long _elapsedMs;
+    private bool _running;
+
+    public void Restart()
+    {
+        _elapsedMs = 0;
+        _running   = false;
+    }
+
+    /// <summary>每次分派到這個刺魚場時呼叫；回累計的毫秒數。</summary>
+    public long Tick(long nowMs)
+    {
+        if (_running && nowMs - _lastMs is > 0 and <= MaxGapMs)
+            _elapsedMs += nowMs - _lastMs;
+
+        _running = true;
+        _lastMs  = nowMs;
+        return _elapsedMs;
+    }
 }
 
 internal readonly record struct AutoGigPresetCleanup(bool DeleteCalled, bool Deleted, bool Restored, string? SelectedAtCleanup, string? Error);
@@ -209,7 +242,8 @@ internal static class AutoGigHandoff
         }
         catch (Exception e)
         {
-            detail = $"舊 preset「{old}」沒刪到：DeleteAnonymousGigPreset {Describe(e)}";
+            session.LeftoverPreset = old;
+            detail                 = $"舊 preset「{old}」沒刪到：DeleteAnonymousGigPreset {Describe(e)}";
         }
 
         return name;

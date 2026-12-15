@@ -96,15 +96,18 @@ public partial class AutoGather
     /// </summary>
     private bool TryBeginAutoGig(FishingSpot spot, uint nodeId, Fish[] targets)
     {
-        if (_autoGigStalePreset is { } stale)
-            CleanupStaleAutoGigPreset(stale, true);
-
         var ids = targets.Select(f => f.ItemId).ToArray();
         if (!AutoHookPresent())
         {
             FailAutoGig(targets, AutoGigFallback.NotLoaded, "AutoHook 不在已載入的插件裡");
             return false;
         }
+
+        // 記錄檔只記一個 preset：殘留還沒清掉（或還沒放棄）前不開新的交棒，否則殘留的名字會被覆寫而漏刪。
+        if (_autoGigStalePreset is { } stale)
+            CleanupStaleAutoGigPreset(stale, true);
+        if (_autoGigStalePreset != null)
+            return false;
 
         var fallback = AutoGigHandoff.Begin(AutoGigPort, spot.Id, nodeId, ids, Environment.TickCount64, out var session, out var detail);
         if (fallback != AutoGigFallback.None || session == null)
@@ -139,9 +142,6 @@ public partial class AutoGather
     /// </summary>
     private bool TickAutoGig()
     {
-        if (_autoGigStalePreset is { } stale)
-            CleanupStaleAutoGigPreset(stale, false);
-
         var session = _autoGigSession;
         if (session == null)
             return false;
@@ -208,6 +208,13 @@ public partial class AutoGather
         return true;
     }
 
+    /// <summary>每個 DoAutoGather 都呼叫（在 Enabled 判斷之前）：上次沒收尾的暫用刺魚 preset 不等使用者再開自動採集就清。</summary>
+    private void TickAutoGigStaleCleanup()
+    {
+        if (_autoGigStalePreset is { } stale)
+            CleanupStaleAutoGigPreset(stale, false);
+    }
+
     private int CountAutoGigFish()
     {
         var count = 0;
@@ -233,6 +240,20 @@ public partial class AutoGather
             EndAutoGigSession("換不了全魚 preset", true);
             StopForSpearfish("刺魚視窗開著一段時間沒刺到目標魚，也換不了「刺這個點全部的魚」，自動採集停下。", windowOpen);
             return;
+        }
+
+        if (session.LeftoverPreset is { } leftover)
+        {
+            if (_autoGigStalePreset == null)
+            {
+                _autoGigStalePreset    = leftover;
+                _autoGigStaleOriginal  = session.OriginalPreset;
+                session.LeftoverPreset = null;
+            }
+            else
+            {
+                GatherBuddy.Log.Information($"[自動刺魚交棒] 舊的暫用刺魚 preset「{leftover}」沒刪到，又已有另一個殘留在等清理，可以在 AutoHook 裡手動刪除。");
+            }
         }
 
         _autoGigCountFish = all;

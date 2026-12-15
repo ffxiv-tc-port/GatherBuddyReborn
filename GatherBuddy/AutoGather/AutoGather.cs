@@ -300,6 +300,7 @@ namespace GatherBuddy.AutoGather
             //    對稱借還),那條路沒有續約這回事,只會週期性確認 AutoHook 還在不在。
             // 交棒給 AutoHook 期間不壓制它(先讓 TickAutoHookFishing 判斷要不要收尾)。
             TickAutoHookFishing();
+            TickAutoGigStaleCleanup();
             AutoHookSuppression.Sync(Enabled && _autoHookFishing == null && _autoGigSession == null);
 
             // Always check these first

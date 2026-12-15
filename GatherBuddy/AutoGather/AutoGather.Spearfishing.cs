@@ -8,6 +8,7 @@ using ECommons.ExcelServices;
 using ECommons.GameHelpers;
 using ECommons.LanguageHelpers;
 using FFXIVClientStructs.FFXIV.Client.Game.Control;
+using GatherBuddy.AutoGather.Helpers;
 using GatherBuddy.AutoGather.Lists;
 using GatherBuddy.Classes;
 using GatherBuddy.CustomInfo;
@@ -31,7 +32,7 @@ public partial class AutoGather
     private const float SpearFarSeenDistance  = 50f;
 
     private uint _spearApproachSpotId;
-    private long _spearApproachSinceMs;
+    private readonly SpearApproachTimer _spearApproach = new();
     private int  _spearfishFailures;
 
     // 開不了刺魚視窗的刺魚點（GatheringPoint 列號）→ 到這個時刻前不再選。
@@ -60,14 +61,14 @@ public partial class AutoGather
         var now = Environment.TickCount64;
         if (_spearApproachSpotId != spot.Id)
         {
-            _spearApproachSpotId  = spot.Id;
-            _spearApproachSinceMs = now;
-            _spearfishFailures    = 0;
+            _spearApproachSpotId = spot.Id;
+            _spearfishFailures   = 0;
+            _spearApproach.Restart();
             FarNodesSeenSoFar.Clear();
         }
 
         var timeoutMs = Math.Max(30, GatherBuddy.Config.AutoGatherConfig.SpearfishApproachTimeoutSeconds) * 1000L;
-        if (now - _spearApproachSinceMs >= timeoutMs)
+        if (_spearApproach.Tick(now) >= timeoutMs)
         {
             BlockSpearSpot(spot, $"{timeoutMs / 1000} 秒內沒能靠近任何一個刺魚點（可能潛不過去或刺魚點不在記錄的位置）");
             return;
@@ -93,7 +94,7 @@ public partial class AutoGather
                 if (!TryBeginAutoGig(spot, node.BaseId, targets))
                     return;
 
-                _spearApproachSinceMs = now;
+                _spearApproach.Restart();
                 EnqueueSpearNodeInteraction(node.GameObjectId);
                 return;
             }
@@ -210,7 +211,7 @@ public partial class AutoGather
 
     private void MarkSpearNodeVisited(FishingSpot? spot, uint nodeId)
     {
-        _spearApproachSinceMs = Environment.TickCount64;
+        _spearApproach.Restart();
         if (VisitedNodes.Last?.Value == nodeId)
             return;
 
