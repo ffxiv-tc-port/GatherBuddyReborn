@@ -276,8 +276,9 @@ public partial class FishRecorder
     private void OnFrameworkUpdate(IFramework _)
     {
         TimedSave();
-        UpdateLureStatus();
         var state = GatherBuddy.EventFramework.FishingState;
+        if (state != FishingState.None)
+            UpdateLureStatus();
         if (LastState == state)
             return;
 

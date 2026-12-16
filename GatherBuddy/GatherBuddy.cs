@@ -165,8 +165,8 @@ public partial class GatherBuddy : IDalamudPlugin
         }
     }
 
-    private int      LastObjectsLength;
-    private DateTime LastObjectsScan = DateTime.Now;
+    private bool _scanObjectsNow = true;
+    private long _lastObjectsScanTick;
 
     private readonly RepeatedErrorThrottle _autoGatherErrors = new();
 
@@ -175,15 +175,23 @@ public partial class GatherBuddy : IDalamudPlugin
         // 🔴 放這裡不放 DoAutoGather 裡面：那支有一連串 early return，會讓快照在很多狀態下停更。
         GatherBuddyIpc.PublishStateSnapshot();
 
-        var prev = LastObjectsLength;
-        LastObjectsLength = Svc.Objects.Length;
-        //Scan objects every 5 secons or when the number of objects change
-        if (prev != LastObjectsLength || (DateTime.Now - LastObjectsScan).TotalSeconds >= 5)
+        // 未登入／換區中不掃；換完的第一幀立刻掃一次，之後每 5 秒。
+        // 刻意不照上游加「物件數變了就重掃」：Objects.Length 是物件表容量（常數），那條永遠不成立。
+        if (!Dalamud.ClientState.IsLoggedIn || Plugin.Functions.BetweenAreas())
         {
-            LastObjectsScan = DateTime.Now;
-            var objs = Svc.Objects.Where(o => o.ObjectKind == ObjectKind.GatheringPoint);
-            foreach (var obj in objs)
-                WorldData.AddLocation(obj.BaseId, obj.Position);
+            _scanObjectsNow = true;
+        }
+        else
+        {
+            var nowTick = Environment.TickCount64;
+            if (_scanObjectsNow || nowTick - _lastObjectsScanTick >= 5000)
+            {
+                _scanObjectsNow      = false;
+                _lastObjectsScanTick = nowTick;
+                var objs = Svc.Objects.Where(o => o.ObjectKind == ObjectKind.GatheringPoint);
+                foreach (var obj in objs)
+                    WorldData.AddLocation(obj.BaseId, obj.Position);
+            }
         }
 
         AutoGather.ResumeOffer.Tick();

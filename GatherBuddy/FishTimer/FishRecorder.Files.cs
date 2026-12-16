@@ -54,7 +54,7 @@ public partial class FishRecorder
 
     private void TimedSave()
     {
-        if (TimeStamp.UtcNow > SaveTime)
+        if (SaveTime != TimeStamp.MaxValue && TimeStamp.UtcNow > SaveTime)
         {
             WriteFile();
         }
