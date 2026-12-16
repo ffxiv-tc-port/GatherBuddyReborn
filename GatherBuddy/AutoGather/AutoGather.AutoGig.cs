@@ -104,8 +104,9 @@ public partial class AutoGather
         }
 
         // 記錄檔只記一個 preset：殘留還沒清掉（或還沒放棄）前不開新的交棒，否則殘留的名字會被覆寫而漏刪。
+        // 照重試間隔：站在刺魚點旁每幀都走到這裡，強制重試會在幾幀內用完放棄次數、把殘留留在 AutoHook 裡
         if (_autoGigStalePreset is { } stale)
-            CleanupStaleAutoGigPreset(stale, true);
+            CleanupStaleAutoGigPreset(stale, false);
         if (_autoGigStalePreset != null)
             return false;
 
