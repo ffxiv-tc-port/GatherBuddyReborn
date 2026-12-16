@@ -53,7 +53,8 @@ internal sealed class AutoHookHandoffSession(uint fishItemId, string presetName,
     public long IdleSinceMs;
 }
 
-internal readonly record struct AutoHookPresetCleanup(bool DeleteCalled, bool Deleted, bool Restored, string? SelectedAtCleanup, string? Error);
+/// <summary>釣魚與刺魚交棒共用的 preset 收尾結果。</summary>
+internal readonly record struct AnonPresetCleanup(bool DeleteCalled, bool Deleted, bool Restored, string? SelectedAtCleanup, string? Error);
 
 internal static class AutoHookHandoff
 {
@@ -162,30 +163,42 @@ internal static class AutoHookHandoff
     /// 原本選的是別人的匿名 preset 不選回：它的主人（例如 ICE 交任務時清掉全部匿名 preset）可能已經刪了它，
     /// 而 SetPreset 找不到名字時會把選取清成預設 preset。
     /// </summary>
-    public static AutoHookPresetCleanup CleanupPreset(IAutoHookFishingPort port, string presetName, string? originalPreset)
+    public static AnonPresetCleanup CleanupPreset(IAutoHookFishingPort port, string presetName, string? originalPreset)
     {
         if (presetName.Length == 0)
             return default;
 
+        return CleanupAnonPreset(presetName, originalPreset, port.GetSelectedPresetName, "GetSelectedPresetName ",
+            port.DeleteAnonymousPreset, "DeleteAnonymousPreset ", port.SetPreset, "SetPreset ");
+    }
+
+    /// <summary>
+    /// <see cref="CleanupPreset"/> 與刺魚版共用的第 2～4 步；兩邊只差端點，由委派帶入，
+    /// <c>*Label</c> 是該端點寫進錯誤字串的前綴（含尾端空白）。
+    /// </summary>
+    internal static AnonPresetCleanup CleanupAnonPreset(string presetName, string? originalPreset,
+        Func<string?> getSelected, string getSelectedLabel, Func<string, bool> delete, string deleteLabel,
+        Action<string> select, string selectLabel)
+    {
         string? current = null;
         string? error   = null;
         try
         {
-            current = port.GetSelectedPresetName();
+            current = getSelected();
         }
         catch (Exception e)
         {
-            error = "GetSelectedPresetName " + Describe(e);
+            error = getSelectedLabel + Describe(e);
         }
 
         bool deleted;
         try
         {
-            deleted = port.DeleteAnonymousPreset(presetName);
+            deleted = delete(presetName);
         }
         catch (Exception e)
         {
-            return new AutoHookPresetCleanup(false, false, false, current, JoinError(error, "DeleteAnonymousPreset " + Describe(e)));
+            return new AnonPresetCleanup(false, false, false, current, JoinError(error, deleteLabel + Describe(e)));
         }
 
         var restored = false;
@@ -194,16 +207,16 @@ internal static class AutoHookHandoff
         {
             try
             {
-                port.SetPreset(originalPreset);
+                select(originalPreset);
                 restored = true;
             }
             catch (Exception e)
             {
-                error = JoinError(error, "SetPreset " + Describe(e));
+                error = JoinError(error, selectLabel + Describe(e));
             }
         }
 
-        return new AutoHookPresetCleanup(true, deleted, restored, current, error);
+        return new AnonPresetCleanup(true, deleted, restored, current, error);
     }
 
     /// <summary>交棒中每次輪到時呼叫：連續沒在釣魚超過 <see cref="NotCastingTimeoutMs"/> 回 true。</summary>
@@ -257,9 +270,9 @@ internal static class AutoHookHandoff
         }
     }
 
-    private static string Describe(Exception e)
+    internal static string Describe(Exception e)
         => $"{e.GetType().Name}: {e.Message}";
 
-    private static string JoinError(string? error, string part)
+    internal static string JoinError(string? error, string part)
         => error == null ? part : error + "；" + part;
 }

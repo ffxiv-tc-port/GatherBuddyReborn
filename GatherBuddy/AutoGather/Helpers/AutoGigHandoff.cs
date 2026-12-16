@@ -1,4 +1,5 @@
 using System;
+using static GatherBuddy.AutoGather.Helpers.AutoHookHandoff;
 
 namespace GatherBuddy.AutoGather.Helpers;
 
@@ -97,8 +98,6 @@ internal sealed class SpearApproachTimer
     }
 }
 
-internal readonly record struct AutoGigPresetCleanup(bool DeleteCalled, bool Deleted, bool Restored, string? SelectedAtCleanup, string? Error);
-
 internal static class AutoGigHandoff
 {
     /// <summary>開始的第 1～2 步：拍快照、建立並選取這些魚的匿名刺魚 preset。回 None 才有 <paramref name="session"/>。</summary>
@@ -166,48 +165,13 @@ internal static class AutoGigHandoff
     /// 收尾第 2～4 步：先讀目前選的、只刪自己建的那一個；目前選的仍是它才選回原本的。
     /// 原本選的是別人的匿名 preset 不選回（理由同 <see cref="AutoHookHandoff.CleanupPreset"/>）。
     /// </summary>
-    public static AutoGigPresetCleanup CleanupPreset(IAutoGigPort port, string presetName, string? originalPreset)
+    public static AnonPresetCleanup CleanupPreset(IAutoGigPort port, string presetName, string? originalPreset)
     {
         if (presetName.Length == 0 || !presetName.StartsWith(AutoHookHandoff.AnonPrefix, StringComparison.Ordinal))
             return default;
 
-        string? current = null;
-        string? error   = null;
-        try
-        {
-            current = port.GetSelectedGigPresetName();
-        }
-        catch (Exception e)
-        {
-            error = "GetSelectedGigPresetName " + Describe(e);
-        }
-
-        bool deleted;
-        try
-        {
-            deleted = port.DeleteAnonymousGigPreset(presetName);
-        }
-        catch (Exception e)
-        {
-            return new AutoGigPresetCleanup(false, false, false, current, JoinError(error, "DeleteAnonymousGigPreset " + Describe(e)));
-        }
-
-        var restored = false;
-        if (current == presetName && !string.IsNullOrEmpty(originalPreset)
-         && !originalPreset.StartsWith(AutoHookHandoff.AnonPrefix, StringComparison.Ordinal))
-        {
-            try
-            {
-                port.SetPresetAutogig(originalPreset);
-                restored = true;
-            }
-            catch (Exception e)
-            {
-                error = JoinError(error, "SetPresetAutogig " + Describe(e));
-            }
-        }
-
-        return new AutoGigPresetCleanup(true, deleted, restored, current, error);
+        return AutoHookHandoff.CleanupAnonPreset(presetName, originalPreset, port.GetSelectedGigPresetName, "GetSelectedGigPresetName ",
+            port.DeleteAnonymousGigPreset, "DeleteAnonymousGigPreset ", port.SetPresetAutogig, "SetPresetAutogig ");
     }
 
     /// <summary>
@@ -273,10 +237,4 @@ internal static class AutoGigHandoff
         session.LastProgressMs    = nowMs;
         return AutoGigIdleAction.SwitchToAllFish;
     }
-
-    private static string Describe(Exception e)
-        => $"{e.GetType().Name}: {e.Message}";
-
-    private static string JoinError(string? error, string part)
-        => error == null ? part : error + "；" + part;
 }
