@@ -57,8 +57,7 @@ namespace GatherBuddy.AutoGather
             _activeItemList              =  new ActiveItemList(plugin.AutoGatherListsManager);
             ArtisanExporter              =  new Reflection.ArtisanExporter(plugin.AutoGatherListsManager);
             ResumeOffer                  =  new ReloadResumeOffer(this, Dalamud.PluginInterface.ConfigDirectory.FullName);
-            LoadAutoHookRecord();
-            LoadAutoGigRecord();
+            LoadHandoffRecords();
             Svc.Chat.CheckMessageHandled += OnMessageHandled;
             Svc.Toasts.QuestToast        += OnQuestToastForFishing;
             Dalamud.ClientState.Logout   += OnLogout;

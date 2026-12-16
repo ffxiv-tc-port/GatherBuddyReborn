@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Numerics;
 using Dalamud.Plugin.Ipc.Exceptions;
 using ECommons.ExcelServices;
@@ -32,11 +31,6 @@ public partial class AutoGather
 
     // 這一輪自動採集已退回 GatherBuddy 自己釣的魚（道具 id）：不再交棒、也不再提示；停用自動採集時清空。
     private readonly HashSet<uint> _autoHookFallbackFish = [];
-
-    private string? _autoHookStalePreset;
-    private string? _autoHookStaleOriginal;
-    private long    _autoHookStaleRetryAtMs;
-    private int     _autoHookStaleFailures;
 
     private sealed class AutoHookIpcPort : IAutoHookFishingPort
     {
@@ -71,9 +65,6 @@ public partial class AutoGather
             => AutoHook.SetPreset(name);
     }
 
-    private static string AutoHookRecordPath
-        => Path.Combine(Dalamud.PluginInterface.ConfigDirectory.FullName, AutoHookRecordFileName);
-
     private static bool AutoHookPresent()
     {
         try
@@ -86,37 +77,10 @@ public partial class AutoGather
         }
     }
 
-    private void LoadAutoHookRecord()
-    {
-        try
-        {
-            var path = AutoHookRecordPath;
-            if (!File.Exists(path))
-                return;
-
-            var text = File.ReadAllText(path);
-            if (!AutoHookHandoff.TryParseRecord(text, out var preset, out var original))
-                return;
-
-            _autoHookStalePreset   = preset;
-            _autoHookStaleOriginal = original;
-            GatherBuddy.Log.Information($"[AutoHook 交棒] 上次留下暫用 preset「{preset}」沒有收尾，AutoHook 可用時會刪掉。");
-        }
-        catch (Exception e)
-        {
-            GatherBuddy.Log.Warning($"[AutoHook 交棒] 讀取交棒記錄失敗，上次若有殘留的暫用 preset 不會自動刪除：{e.GetType().Name}: {e.Message}");
-        }
-    }
-
-    private static void WriteAutoHookRecord(string text)
-        => ConfigFileSafety.EnqueueWrite(AutoHookRecordPath, text, "[AutoHook 交棒] 寫入交棒記錄失敗",
-            s => GatherBuddy.Log.Warning(s));
-
     /// <summary>每個 DoAutoGather 開頭呼叫（在 AutoHookSuppression.Sync 之前）：清上次的殘留、交棒中離開釣點就收尾。</summary>
     private void TickAutoHookFishing()
     {
-        if (_autoHookStalePreset is { } stale)
-            CleanupStaleAutoHookPreset(stale, false);
+        _autoHookRecord.CleanupStale(false);
 
         if (_autoHookFishing == null)
             return;
@@ -176,8 +140,7 @@ public partial class AutoGather
             return false;
         }
 
-        if (_autoHookStalePreset is { } stale)
-            CleanupStaleAutoHookPreset(stale, true);
+        _autoHookRecord.CleanupStale(true);
 
         var useSelected = GatherBuddy.Config.AutoGatherConfig.AutoHookUseSelectedPreset;
         var fallback    = AutoHookHandoff.Begin(AutoHookPort, fish.ItemId, useSelected, out var session, out var detail);
@@ -190,7 +153,7 @@ public partial class AutoGather
         _autoHookFishing = session;
         _autoHookStation = station;
         if (session.PresetName.Length > 0)
-            WriteAutoHookRecord(AutoHookHandoff.FormatRecord(session.PresetName, session.OriginalPreset));
+            _autoHookRecord.WriteSession(session.PresetName, session.OriginalPreset);
 
         AutoHookSuppression.RestoreNow("釣魚交給 AutoHook");
         fallback = AutoHookHandoff.Borrow(AutoHookPort, out detail);
@@ -222,10 +185,7 @@ public partial class AutoGather
         {
             // AutoHook 卸載時開關隨它歸零；它存過的暫用 preset 還在設定檔裡，留給下次清。
             if (session.PresetName.Length > 0)
-            {
-                _autoHookStalePreset   = session.PresetName;
-                _autoHookStaleOriginal = session.OriginalPreset;
-            }
+                _autoHookRecord.Keep(session.PresetName, session.OriginalPreset);
 
             GatherBuddy.Log.Information($"[AutoHook 交棒] 收回控制權（{reason}）：AutoHook 已經不在，暫用 preset 等它回來再刪。");
             return;
@@ -237,17 +197,7 @@ public partial class AutoGather
 
         var cleanup = AutoHookHandoff.CleanupPreset(AutoHookPort, session.PresetName, session.OriginalPreset);
         if (session.PresetName.Length > 0)
-        {
-            if (cleanup.DeleteCalled)
-            {
-                WriteAutoHookRecord(string.Empty);
-            }
-            else
-            {
-                _autoHookStalePreset   = session.PresetName;
-                _autoHookStaleOriginal = session.OriginalPreset;
-            }
-        }
+            _autoHookRecord.AfterCleanup(cleanup.DeleteCalled, session.PresetName, session.OriginalPreset);
 
         GatherBuddy.Log.Information(
             $"[AutoHook 交棒] 收回控制權（{reason}）：啟用還原為 {session.OriginalEnabled}、自動拋竿還原為 {session.OriginalAutoStart}"
@@ -256,33 +206,6 @@ public partial class AutoGather
                 : $"，暫用 preset「{session.PresetName}」{(cleanup.Deleted ? "已刪除" : cleanup.DeleteCalled ? "已不在" : "沒刪到（下次再刪）")}"
               + $"，收尾時選的是「{cleanup.SelectedAtCleanup ?? "?"}」{(cleanup.Restored ? $"，已選回「{session.OriginalPreset}」" : "，不選回")}")
           + (switchError == null && cleanup.Error == null ? "。" : $"。失敗：{switchError}{cleanup.Error}"));
-    }
-
-    private void CleanupStaleAutoHookPreset(string preset, bool now)
-    {
-        var tick = Environment.TickCount64;
-        if (!now && tick < _autoHookStaleRetryAtMs)
-            return;
-
-        _autoHookStaleRetryAtMs = tick + AutoHookStaleRetryMs;
-        if (!AutoHookPresent())
-            return;
-
-        var cleanup = AutoHookHandoff.CleanupPreset(AutoHookPort, preset, _autoHookStaleOriginal);
-        if (!cleanup.DeleteCalled && ++_autoHookStaleFailures < AutoHookStaleMaxFailures)
-            return;
-
-        var original = _autoHookStaleOriginal;
-        _autoHookStalePreset   = null;
-        _autoHookStaleOriginal = null;
-        _autoHookStaleFailures = 0;
-        if (_autoHookFishing is not { PresetName.Length: > 0 })
-            WriteAutoHookRecord(string.Empty);
-
-        GatherBuddy.Log.Information(cleanup.DeleteCalled
-            ? $"[AutoHook 交棒] 清掉上次殘留的暫用 preset「{preset}」：{(cleanup.Deleted ? "已刪除" : "已經不在")}"
-          + $"{(cleanup.Restored ? $"，已選回「{original}」" : string.Empty)}。"
-            : $"[AutoHook 交棒] 連續 {AutoHookStaleMaxFailures} 次刪不掉上次殘留的暫用 preset「{preset}」，放棄（{cleanup.Error}）；可以在 AutoHook 裡手動刪除。");
     }
 
     private void NoticeAutoHookFallback(Fish fish, AutoHookFallback reason, string detail)

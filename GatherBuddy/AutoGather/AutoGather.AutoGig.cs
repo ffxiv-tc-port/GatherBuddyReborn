@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using Dalamud.Plugin.Ipc.Exceptions;
 using ECommons.LanguageHelpers;
@@ -33,11 +32,6 @@ public partial class AutoGather
     // 這一輪已提示過的退回原因；停用自動採集時清空。
     private readonly HashSet<AutoGigFallback> _autoGigNoticed = [];
 
-    private string? _autoGigStalePreset;
-    private string? _autoGigStaleOriginal;
-    private long    _autoGigStaleRetryAtMs;
-    private int     _autoGigStaleFailures;
-
     private sealed class AutoGigIpcPort : IAutoGigPort
     {
         public bool IsMissingEndpoint(Exception e)
@@ -62,34 +56,6 @@ public partial class AutoGather
             => AutoHook.SetPresetAutogig(name);
     }
 
-    private static string AutoGigRecordPath
-        => Path.Combine(Dalamud.PluginInterface.ConfigDirectory.FullName, AutoGigRecordFileName);
-
-    private void LoadAutoGigRecord()
-    {
-        try
-        {
-            var path = AutoGigRecordPath;
-            if (!File.Exists(path))
-                return;
-
-            if (!AutoHookHandoff.TryParseRecord(File.ReadAllText(path), out var preset, out var original))
-                return;
-
-            _autoGigStalePreset   = preset;
-            _autoGigStaleOriginal = original;
-            GatherBuddy.Log.Information($"[自動刺魚交棒] 上次留下暫用刺魚 preset「{preset}」沒有收尾，AutoHook 可用時會刪掉。");
-        }
-        catch (Exception e)
-        {
-            GatherBuddy.Log.Warning($"[自動刺魚交棒] 讀取交棒記錄失敗，上次若有殘留的暫用刺魚 preset 不會自動刪除：{e.GetType().Name}: {e.Message}");
-        }
-    }
-
-    private static void WriteAutoGigRecord(string text)
-        => ConfigFileSafety.EnqueueWrite(AutoGigRecordPath, text, "[自動刺魚交棒] 寫入交棒記錄失敗",
-            s => GatherBuddy.Log.Warning(s));
-
     /// <summary>
     /// 交棒：拍快照 → 建立並選取目標魚的 preset → 記錄 → 放開壓制租約 → 借開自動刺魚。
     /// 回 true＝AutoHook 接手，呼叫端接著送互動；false＝已提示並把這些魚這一輪略過。
@@ -105,9 +71,8 @@ public partial class AutoGather
 
         // 記錄檔只記一個 preset：殘留還沒清掉（或還沒放棄）前不開新的交棒，否則殘留的名字會被覆寫而漏刪。
         // 照重試間隔：站在刺魚點旁每幀都走到這裡，強制重試會在幾幀內用完放棄次數、把殘留留在 AutoHook 裡
-        if (_autoGigStalePreset is { } stale)
-            CleanupStaleAutoGigPreset(stale, false);
-        if (_autoGigStalePreset != null)
+        _autoGigRecord.CleanupStale(false);
+        if (_autoGigRecord.StalePreset != null)
             return false;
 
         var fallback = AutoGigHandoff.Begin(AutoGigPort, spot.Id, nodeId, ids, Environment.TickCount64, out var session, out var detail);
@@ -119,7 +84,7 @@ public partial class AutoGather
 
         _autoGigSession   = session;
         _autoGigCountFish = targets;
-        WriteAutoGigRecord(AutoHookHandoff.FormatRecord(session.PresetName, session.OriginalPreset));
+        _autoGigRecord.WriteSession(session.PresetName, session.OriginalPreset);
 
         AutoHookSuppression.RestoreNow("刺魚交給 AutoHook");
         fallback = AutoGigHandoff.Borrow(AutoGigPort, out detail);
@@ -211,10 +176,7 @@ public partial class AutoGather
 
     /// <summary>每個 DoAutoGather 都呼叫（在 Enabled 判斷之前）：上次沒收尾的暫用刺魚 preset 不等使用者再開自動採集就清。</summary>
     private void TickAutoGigStaleCleanup()
-    {
-        if (_autoGigStalePreset is { } stale)
-            CleanupStaleAutoGigPreset(stale, false);
-    }
+        => _autoGigRecord.CleanupStale(false);
 
     private int CountAutoGigFish()
     {
@@ -245,10 +207,9 @@ public partial class AutoGather
 
         if (session.LeftoverPreset is { } leftover)
         {
-            if (_autoGigStalePreset == null)
+            if (_autoGigRecord.StalePreset == null)
             {
-                _autoGigStalePreset    = leftover;
-                _autoGigStaleOriginal  = session.OriginalPreset;
+                _autoGigRecord.Keep(leftover, session.OriginalPreset);
                 session.LeftoverPreset = null;
             }
             else
@@ -259,7 +220,7 @@ public partial class AutoGather
 
         _autoGigCountFish = all;
         session.LastCount = CountAutoGigFish();
-        WriteAutoGigRecord(AutoHookHandoff.FormatRecord(session.PresetName, session.OriginalPreset));
+        _autoGigRecord.WriteSession(session.PresetName, session.OriginalPreset);
         GatherBuddy.Log.Information($"[自動刺魚交棒] 刺魚視窗開著 {GatherBuddy.Config.AutoGatherConfig.SpearfishIdleSeconds} 秒沒刺到目標魚，改用本刺魚點全部的魚「{name}」把次數用完。");
         Communicator.Print($"[GatherBuddy Reborn] 刺魚視窗開著一段時間沒刺到目標魚，改成刺這個刺魚點的全部魚，把次數用完讓視窗自己關掉。");
     }
@@ -285,8 +246,7 @@ public partial class AutoGather
         _autoGigCountFish = [];
         if (!AutoHookPresent())
         {
-            _autoGigStalePreset   = session.PresetName;
-            _autoGigStaleOriginal = session.OriginalPreset;
+            _autoGigRecord.Keep(session.PresetName, session.OriginalPreset);
             GatherBuddy.Log.Information($"[自動刺魚交棒] 收回控制權（{reason}）：AutoHook 已經不在，暫用刺魚 preset 等它回來再刪。");
             return;
         }
@@ -296,48 +256,13 @@ public partial class AutoGather
             AutoHookSuppression.SuppressNow();
 
         var cleanup = AutoGigHandoff.CleanupPreset(AutoGigPort, session.PresetName, session.OriginalPreset);
-        if (cleanup.DeleteCalled)
-        {
-            WriteAutoGigRecord(string.Empty);
-        }
-        else
-        {
-            _autoGigStalePreset   = session.PresetName;
-            _autoGigStaleOriginal = session.OriginalPreset;
-        }
+        _autoGigRecord.AfterCleanup(cleanup.DeleteCalled, session.PresetName, session.OriginalPreset);
 
         GatherBuddy.Log.Information(
             $"[自動刺魚交棒] 收回控制權（{reason}）：自動刺魚還原為 {session.OriginalEnabled}"
           + $"，暫用刺魚 preset「{session.PresetName}」{(cleanup.Deleted ? "已刪除" : cleanup.DeleteCalled ? "已不在" : "沒刪到（下次再刪）")}"
           + $"，收尾時選的是「{cleanup.SelectedAtCleanup ?? "?"}」{(cleanup.Restored ? $"，已選回「{session.OriginalPreset}」" : "，不選回")}"
           + (switchError == null && cleanup.Error == null ? "。" : $"。失敗：{switchError}{cleanup.Error}"));
-    }
-
-    private void CleanupStaleAutoGigPreset(string preset, bool now)
-    {
-        var tick = Environment.TickCount64;
-        if (!now && tick < _autoGigStaleRetryAtMs)
-            return;
-
-        _autoGigStaleRetryAtMs = tick + AutoHookStaleRetryMs;
-        if (!AutoHookPresent())
-            return;
-
-        var cleanup = AutoGigHandoff.CleanupPreset(AutoGigPort, preset, _autoGigStaleOriginal);
-        if (!cleanup.DeleteCalled && ++_autoGigStaleFailures < AutoHookStaleMaxFailures)
-            return;
-
-        var original = _autoGigStaleOriginal;
-        _autoGigStalePreset   = null;
-        _autoGigStaleOriginal = null;
-        _autoGigStaleFailures = 0;
-        if (_autoGigSession == null)
-            WriteAutoGigRecord(string.Empty);
-
-        GatherBuddy.Log.Information(cleanup.DeleteCalled
-            ? $"[自動刺魚交棒] 清掉上次殘留的暫用刺魚 preset「{preset}」：{(cleanup.Deleted ? "已刪除" : "已經不在")}"
-          + $"{(cleanup.Restored ? $"，已選回「{original}」" : string.Empty)}。"
-            : $"[自動刺魚交棒] 連續 {AutoHookStaleMaxFailures} 次刪不掉上次殘留的暫用刺魚 preset「{preset}」，放棄（{cleanup.Error}）；可以在 AutoHook 裡手動刪除。");
     }
 
     /// <summary>交不出去：這些魚這一輪略過；同一種原因只在聊天欄提示一次。GatherBuddy 不自己刺。</summary>
