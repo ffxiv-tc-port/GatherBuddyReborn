@@ -166,13 +166,22 @@ public class AutoGatherList
         public const byte CurrentVersion = 4;
 
         public uint[]                 ItemIds            = list.Items.Select(i => i.ItemId).ToArray();
-        public Dictionary<uint, uint> Quantities         = list.Quantities.ToDictionary(v => v.Key.ItemId, v => v.Value);
-        public Dictionary<uint, uint> PrefferedLocations = list.PreferredLocations.ToDictionary(v => v.Key.ItemId, v => v.Value.Id);
-        public Dictionary<uint, bool> EnabledItems       = list.EnabledItems.ToDictionary(v => v.Key.ItemId, v => v.Value);
+        public Dictionary<uint, uint> Quantities         = KeyByItemId(list.Quantities, v => v);
+        public Dictionary<uint, uint> PrefferedLocations = KeyByItemId(list.PreferredLocations, v => v.Id);
+        public Dictionary<uint, bool> EnabledItems       = KeyByItemId(list.EnabledItems, v => v);
         public string                 Name               = list.Name;
         public string                 Description        = list.Description;
         public bool                   Enabled            = list.Enabled;
         public bool                   Fallback           = list.Fallback;
+
+        // 台服資料中有同一 ItemId 既是採集物又是魚；以 ItemId 為鍵時重複者保留先出現的，不擲例外。
+        private static Dictionary<uint, TValue> KeyByItemId<TSource, TValue>(IEnumerable<KeyValuePair<IGatherable, TSource>> source, Func<TSource, TValue> select)
+        {
+            var result = new Dictionary<uint, TValue>();
+            foreach (var (key, value) in source)
+                result.TryAdd(key.ItemId, select(value));
+            return result;
+        }
 
         internal readonly string ToBase64()
         {
