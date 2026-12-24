@@ -1090,6 +1090,10 @@ namespace GatherBuddy.AutoGather
         private readonly HashSet<Vector3>   _allPositions = [];
         private readonly List<IGameObject> _visibleNodes = [];
 
+        // 標記落點的替代點：只在地面算；飛行中同一個 meshNode（＝同一個標記）沿用，起飛那一刻不換目的地。
+        // 沒換點（走得到、不知道、舊版 vnavmesh）不記，飛行中照舊用 meshNode。
+        private Vector3 _flagAltFor = new(float.NaN), _flagAlt;
+
         private void DoNodeMovement(List<GatherTarget> next, ConfigPreset config)
         {
             try
@@ -1197,7 +1201,14 @@ namespace GatherBuddy.AutoGather
                     if (!Dalamud.Conditions[ConditionFlag.InFlight] && !Dalamud.Conditions[ConditionFlag.Diving])
                     {
                         var flagSpot = new Vector3(pos.Value.X, selectedFarNode.Y, pos.Value.Y);
-                        selectedFarNode = PreferReachable(selectedFarNode, flagSpot, Player.Position, 10, flagSpot, 10, float.MaxValue, "標記落點");
+                        var landing  = PreferReachable(selectedFarNode, flagSpot, Player.Position, 10, flagSpot, 10, float.MaxValue, "標記落點");
+                        _flagAltFor = landing != selectedFarNode ? selectedFarNode : new Vector3(float.NaN);
+                        _flagAlt    = landing;
+                        selectedFarNode = landing;
+                    }
+                    else if (!Dalamud.Conditions[ConditionFlag.Diving] && _flagAltFor == selectedFarNode)
+                    {
+                        selectedFarNode = _flagAlt;
                     }
                 }
             }

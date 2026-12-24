@@ -104,7 +104,7 @@ namespace GatherBuddy.AutoGather
                                 {
                                     // 正下方的地板（屋頂、岩頂）走不到採集點時，改降在附近走得到採集點的位置。
                                     if (VNavmesh.Query.Mesh.NearestPointSafe(landingNodePosition, 3.0f, 2.5f) is { } nodeMesh)
-                                        floor = PreferReachable(floor.Value, Player.Position, nodeMesh, 3, Player.Position, 3, float.MaxValue, "降落點");
+                                        floor = PreferReachable(floor.Value, Player.Position, nodeMesh, 3, Player.Position, 3, float.MaxValue, "降落點", toFrom: true);
                                     Navigate(floor.Value, true);
                                     TaskManager.Enqueue(() => !IsPathGenerating);
                                     TaskManager.DelayNext(50);
@@ -273,25 +273,25 @@ namespace GatherBuddy.AutoGather
 
         // 上一次「走不到」的判定（每幀呼叫的路徑只在 candidate／target 換了才重找，也只記一次 log）。
         private static Vector3 _reachCandidate = new(float.NaN), _reachTarget, _reachAlt;
-        private static bool    _reachHasAlt;
+        private static bool    _reachHasAlt, _reachToFrom;
 
         /// <summary>
         /// candidate 確定從 from 走不到（連通查詢回 0）時，改回 target 附近 radiusXZ 內 from 走得到、且離 limitCenter
         /// 水平 ≤ maxDxz、垂直 ≤ maxDy 的點；其餘情況（走得到、不知道、找不到、舊版 vnavmesh）一律回 candidate＝舊行為。
+        /// toFrom＝true 時連通方向反過來（candidate／替代點 → from）：連通有方向（往下跳只能往下），降落點要的是落地後走得到 from。
+        /// 此時替代點仍由 ReachablePointNear 從 from 出發找，再加驗「替代點 → from」＝只採用雙向都通的點。
         /// </summary>
         private static Vector3 PreferReachable(Vector3 candidate, Vector3 target, Vector3 from, float radiusXZ,
-            Vector3 limitCenter, float maxDxz, float maxDy, string what)
+            Vector3 limitCenter, float maxDxz, float maxDy, string what, bool toFrom = false)
         {
-            // 與提供端 ReachablePointNear 第一次吸附起點的範圍相同，兩支查詢才會落在同一塊網格上。
-            const float SnapXZ = 5, SnapY = 5;
-            if (VNavmesh.Query.Mesh.IsConnectedSafe(from, candidate, SnapXZ, SnapY) != 0)
+            if (Connected(candidate, from, toFrom) != 0)
                 return candidate;
 
-            if (_reachCandidate == candidate && _reachTarget == target)
+            if (_reachCandidate == candidate && _reachTarget == target && _reachToFrom == toFrom)
             {
                 if (!_reachHasAlt)
                     return candidate;
-                if (VNavmesh.Query.Mesh.IsConnectedSafe(from, _reachAlt, SnapXZ, SnapY) == 1)
+                if (Connected(_reachAlt, from, toFrom) == 1)
                     return _reachAlt;
             }
 
@@ -299,21 +299,33 @@ namespace GatherBuddy.AutoGather
             var ok = alt is { } p
              && Vector2.Distance(p.ToVector2(), limitCenter.ToVector2()) <= maxDxz
              && Math.Abs(p.Y - limitCenter.Y) <= maxDy
-             && VNavmesh.Query.Mesh.IsConnectedSafe(from, p, SnapXZ, SnapY) == 1;
+             && Connected(p, from, toFrom) == 1;
 
-            var changed = _reachCandidate != candidate || _reachTarget != target || _reachHasAlt != ok || ok && _reachAlt != alt!.Value;
+            var changed = _reachCandidate != candidate || _reachTarget != target || _reachToFrom != toFrom
+             || _reachHasAlt != ok || ok && _reachAlt != alt!.Value;
             _reachCandidate = candidate;
             _reachTarget    = target;
+            _reachToFrom    = toFrom;
             _reachHasAlt    = ok;
             _reachAlt       = ok ? alt!.Value : default;
             if (changed)
             {
+                var why = toFrom ? $"走不到 {from}" : "從目前位置走不到";
                 GatherBuddy.Log.Information(ok
-                    ? $"[導航] {what} {candidate} 從目前位置走不到，改走附近走得到的 {alt!.Value}。"
-                    : $"[導航] {what} {candidate} 從目前位置走不到，附近 {radiusXZ} 米內也沒有符合條件的點，照舊前往。");
+                    ? $"[導航] {what} {candidate} {why}，改走附近走得到的 {alt!.Value}。"
+                    : $"[導航] {what} {candidate} {why}，附近 {radiusXZ} 米內也沒有符合條件的點，照舊前往。");
             }
 
             return ok ? alt!.Value : candidate;
+        }
+
+        private static int Connected(Vector3 point, Vector3 from, bool toFrom)
+        {
+            // 與提供端 ReachablePointNear 第一次吸附起點的範圍相同，兩支查詢才會落在同一塊網格上。
+            const float SnapXZ = 5, SnapY = 5;
+            return toFrom
+                ? VNavmesh.Query.Mesh.IsConnectedSafe(point, from, SnapXZ, SnapY)
+                : VNavmesh.Query.Mesh.IsConnectedSafe(from, point, SnapXZ, SnapY);
         }
 
         private void MoveToFarNode(Vector3 position)
