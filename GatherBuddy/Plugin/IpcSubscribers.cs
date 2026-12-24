@@ -308,6 +308,59 @@ namespace GatherBuddy.Plugin
                 // 🔴 同 NearestPoint:提供端是 navmeshManager.Query?.FindPointOnFloor(...) ⇒ Vector3?。
                 [EzIPC("vnavmesh.Query.Mesh.PointOnFloor", applyPrefix: false)]
                 internal static readonly Func<Vector3, bool, float, Vector3?> PointOnFloor;
+
+                // 連通查詢（vnavmesh 7.30.0.19 起）。沒有這兩支（IpcNotReadyError）或型別不符（其他 IpcError）都當「不知道」：
+                // 記一次 Information、之後每分鐘重探一次；不作廢 vnavmesh 的存在性快取（舊端點照常可用）。
+                private const long ReachProbeIntervalMs = 60_000;
+                private static long _reachRetryAt;
+                private static int  _reachFallbackLogged;
+
+                /// <summary>1＝from 走得到 to、0＝走不到、-1＝不知道（沒網格、索引還在建、吸附不到、vnavmesh 沒有這支端點）。</summary>
+                internal static int IsConnectedSafe(Vector3 from, Vector3 to, float halfExtentXZ, float halfExtentY)
+                {
+                    if (!Enabled || Environment.TickCount64 < Interlocked.Read(ref _reachRetryAt))
+                        return -1;
+                    try
+                    {
+                        return IsConnected(from, to, halfExtentXZ, halfExtentY);
+                    }
+                    catch (IpcError e)
+                    {
+                        NoteReachUnavailable(e);
+                        return -1;
+                    }
+                }
+
+                /// <summary>target 附近 from 走得到的網格點；不知道時提供端會退回 PointOnFloor 的結果 ⇒ 呼叫端要再用 <see cref="IsConnectedSafe"/> 確認。端點不在回 <see langword="null"/>。</summary>
+                internal static Vector3? ReachablePointNearSafe(Vector3 target, Vector3 from, float radiusXZ)
+                {
+                    if (!Enabled || Environment.TickCount64 < Interlocked.Read(ref _reachRetryAt))
+                        return null;
+                    try
+                    {
+                        return ReachablePointNear(target, from, radiusXZ);
+                    }
+                    catch (IpcError e)
+                    {
+                        NoteReachUnavailable(e);
+                        return null;
+                    }
+                }
+
+                private static void NoteReachUnavailable(IpcError e)
+                {
+                    Interlocked.Exchange(ref _reachRetryAt, Environment.TickCount64 + ReachProbeIntervalMs);
+                    if (Interlocked.Exchange(ref _reachFallbackLogged, 1) == 0)
+                        GatherBuddy.Log.Information(
+                            $"[導航] vnavmesh 沒有連通查詢端點（版本早於 7.30.0.19、正在重載，或型別不符：{e.GetType().Name}），落點改回舊做法（不判走不走得到）；每分鐘重試一次。");
+                }
+
+                [EzIPC("vnavmesh.Query.Mesh.IsConnected", applyPrefix: false)]
+                internal static readonly Func<Vector3, Vector3, float, float, int> IsConnected;
+
+                // 🔴 提供端回 Vector3?（半徑內沒有走得到的點＝null），同 NearestPoint 不可宣告成 Vector3。
+                [EzIPC("vnavmesh.Query.Mesh.ReachablePointNear", applyPrefix: false)]
+                internal static readonly Func<Vector3, Vector3, float, Vector3?> ReachablePointNear;
             }
         }
 

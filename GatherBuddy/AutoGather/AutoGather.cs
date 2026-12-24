@@ -1194,6 +1194,11 @@ namespace GatherBuddy.AutoGather
                     }
 
                     selectedFarNode = meshNode.Value;
+                    if (!Dalamud.Conditions[ConditionFlag.InFlight] && !Dalamud.Conditions[ConditionFlag.Diving])
+                    {
+                        var flagSpot = new Vector3(pos.Value.X, selectedFarNode.Y, pos.Value.Y);
+                        selectedFarNode = PreferReachable(selectedFarNode, flagSpot, Player.Position, 10, flagSpot, 10, float.MaxValue, "標記落點");
+                    }
                 }
             }
             else

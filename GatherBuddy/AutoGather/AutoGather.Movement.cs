@@ -90,6 +90,7 @@ namespace GatherBuddy.AutoGather
                 {
                     //Try to dismount early. It would help with nodes where it is not possible to dismount at vnavmesh's provided floor point
                     EnqueueDismount();
+                    var landingNodePosition = gameObject.Position;
                     TaskManager.Enqueue(() => {
                         //If early dismount failed, navigate to the nearest floor point
                         if (Dalamud.Conditions[ConditionFlag.Mounted] && Dalamud.Conditions[ConditionFlag.InFlight] && !Dalamud.Conditions[ConditionFlag.Diving])
@@ -101,6 +102,9 @@ namespace GatherBuddy.AutoGather
                                 var floor = VNavmesh.Query.Mesh.PointOnFloorSafe(Player.Position, false, 3);
                                 if (floor.HasValue)
                                 {
+                                    // 正下方的地板（屋頂、岩頂）走不到採集點時，改降在附近走得到採集點的位置。
+                                    if (VNavmesh.Query.Mesh.NearestPointSafe(landingNodePosition, 3.0f, 2.5f) is { } nodeMesh)
+                                        floor = PreferReachable(floor.Value, Player.Position, nodeMesh, 3, Player.Position, 3, float.MaxValue, "降落點");
                                     Navigate(floor.Value, true);
                                     TaskManager.Enqueue(() => !IsPathGenerating);
                                     TaskManager.DelayNext(50);
@@ -213,14 +217,15 @@ namespace GatherBuddy.AutoGather
             StopNavigation();
             CurrentDestination = destination;
             CurrentRotation    = angle;
-            var correctedDestination = GetCorrectedDestination(CurrentDestination);
+            var correctedDestination = GetCorrectedDestination(CurrentDestination, !shouldFly);
             GatherBuddy.Log.Debug($"Navigating to {destination} (corrected to {correctedDestination})");
 
             LastNavigationResult = VNavmesh.SimpleMove.PathfindAndMoveToSafe(correctedDestination, shouldFly);
             _ownNavIssued        = true;
         }
 
-        private static Vector3 GetCorrectedDestination(Vector3 destination)
+        // preferReachable：地面移動時，最近的網格點確定走不到就改用附近走得到的點（同樣受下面的水平／垂直上限）。
+        private static Vector3 GetCorrectedDestination(Vector3 destination, bool preferReachable)
         {
             const float MaxHorizontalSeparation = 3.0f;
             const float MaxVerticalSeparation = 2.5f;
@@ -235,7 +240,9 @@ namespace GatherBuddy.AutoGather
                     if (!meshOffset.HasValue)
                         return destination;
 
-                    offset = meshOffset.Value;
+                    offset = preferReachable && Player.Available
+                        ? PreferReachable(meshOffset.Value, offset, Player.Position, MaxHorizontalSeparation, destination, MaxHorizontalSeparation, MaxVerticalSeparation, "站位")
+                        : meshOffset.Value;
                     if ((separation = Vector2.Distance(offset.ToVector2(), destination.ToVector2())) > MaxHorizontalSeparation)
                         GatherBuddy.Log.Warning($"Offset is ignored because the horizontal separation {separation} is too large after correcting for mesh. Maximum allowed is {MaxHorizontalSeparation}.");
                     else if ((separation = Math.Abs(offset.Y - destination.Y)) > MaxVerticalSeparation)
@@ -249,7 +256,9 @@ namespace GatherBuddy.AutoGather
                 if (!meshDestination.HasValue)
                     return destination;
 
-                var correctedDestination = meshDestination.Value;
+                var correctedDestination = preferReachable && Player.Available
+                    ? PreferReachable(meshDestination.Value, destination, Player.Position, MaxHorizontalSeparation, destination, MaxHorizontalSeparation, MaxVerticalSeparation, "目的地")
+                    : meshDestination.Value;
                 if ((separation = Vector2.Distance(correctedDestination.ToVector2(), destination.ToVector2())) > MaxHorizontalSeparation)
                     GatherBuddy.Log.Warning($"Query.Mesh.NearestPoint() returned a point with too large horizontal separation {separation}. Maximum allowed is {MaxHorizontalSeparation}.");
                 else if ((separation = Math.Abs(correctedDestination.Y - destination.Y)) > MaxVerticalSeparation)
@@ -260,6 +269,51 @@ namespace GatherBuddy.AutoGather
             catch (Exception) { }
 
             return destination;
+        }
+
+        // 上一次「走不到」的判定（每幀呼叫的路徑只在 candidate／target 換了才重找，也只記一次 log）。
+        private static Vector3 _reachCandidate = new(float.NaN), _reachTarget, _reachAlt;
+        private static bool    _reachHasAlt;
+
+        /// <summary>
+        /// candidate 確定從 from 走不到（連通查詢回 0）時，改回 target 附近 radiusXZ 內 from 走得到、且離 limitCenter
+        /// 水平 ≤ maxDxz、垂直 ≤ maxDy 的點；其餘情況（走得到、不知道、找不到、舊版 vnavmesh）一律回 candidate＝舊行為。
+        /// </summary>
+        private static Vector3 PreferReachable(Vector3 candidate, Vector3 target, Vector3 from, float radiusXZ,
+            Vector3 limitCenter, float maxDxz, float maxDy, string what)
+        {
+            // 與提供端 ReachablePointNear 第一次吸附起點的範圍相同，兩支查詢才會落在同一塊網格上。
+            const float SnapXZ = 5, SnapY = 5;
+            if (VNavmesh.Query.Mesh.IsConnectedSafe(from, candidate, SnapXZ, SnapY) != 0)
+                return candidate;
+
+            if (_reachCandidate == candidate && _reachTarget == target)
+            {
+                if (!_reachHasAlt)
+                    return candidate;
+                if (VNavmesh.Query.Mesh.IsConnectedSafe(from, _reachAlt, SnapXZ, SnapY) == 1)
+                    return _reachAlt;
+            }
+
+            var alt = VNavmesh.Query.Mesh.ReachablePointNearSafe(target, from, radiusXZ);
+            var ok = alt is { } p
+             && Vector2.Distance(p.ToVector2(), limitCenter.ToVector2()) <= maxDxz
+             && Math.Abs(p.Y - limitCenter.Y) <= maxDy
+             && VNavmesh.Query.Mesh.IsConnectedSafe(from, p, SnapXZ, SnapY) == 1;
+
+            var changed = _reachCandidate != candidate || _reachTarget != target || _reachHasAlt != ok || ok && _reachAlt != alt!.Value;
+            _reachCandidate = candidate;
+            _reachTarget    = target;
+            _reachHasAlt    = ok;
+            _reachAlt       = ok ? alt!.Value : default;
+            if (changed)
+            {
+                GatherBuddy.Log.Information(ok
+                    ? $"[導航] {what} {candidate} 從目前位置走不到，改走附近走得到的 {alt!.Value}。"
+                    : $"[導航] {what} {candidate} 從目前位置走不到，附近 {radiusXZ} 米內也沒有符合條件的點，照舊前往。");
+            }
+
+            return ok ? alt!.Value : candidate;
         }
 
         private void MoveToFarNode(Vector3 position)
