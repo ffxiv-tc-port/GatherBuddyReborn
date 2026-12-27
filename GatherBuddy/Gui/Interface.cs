@@ -67,6 +67,7 @@ public partial class Interface : Window, IDisposable
         DrawGatherGroupTab();
         DrawGatherWindowTab();
         DrawAutoGatherTab();
+        DrawGatheringLogTab();
         DrawConfigTab();
         DrawConfigPresetsTab();
         DrawLocationsTab();

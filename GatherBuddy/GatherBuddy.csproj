@@ -85,6 +85,7 @@
 
 	<ItemGroup>
 	  <Content Include="LanguageChineseTraditional.ini" CopyToOutputDirectory="PreserveNewest" />
+	  <Content Include="..\THIRD-PARTY-NOTICES.md" Link="THIRD-PARTY-NOTICES.md" CopyToOutputDirectory="PreserveNewest" />
 	</ItemGroup>
 
   <!-- ECommons 的文件註解檔 ECommons.xml 執行期用不到：不複製進輸出目錄，出貨包也就不帶它（ECommons.pdb 照留，崩潰堆疊行號要用）。 -->
